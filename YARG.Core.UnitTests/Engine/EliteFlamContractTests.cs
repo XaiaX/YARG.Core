@@ -119,6 +119,25 @@ public class EliteFlamContractTests
     }
 
     [Test]
+    public void ResultsCountOnlyAcceptedSecondStrikesForBothFlamTypes()
+    {
+        var engine = Create(Chart(Note(1), Note(2, kind: 2), Note(3, kind: 2)));
+        Press(engine, 1, EliteDrumsAction.EliteSnare);
+        Press(engine, 1.01, EliteDrumsAction.EliteSnare);
+        Press(engine, 2, EliteDrumsAction.EliteSnare);
+        Press(engine, 2.01, EliteDrumsAction.EliteSnare);
+        Press(engine, 3, EliteDrumsAction.EliteSnare);
+        var stats = engine.EngineStats;
+        Assert.That(stats.FlamsHit, Is.EqualTo(1));
+        Assert.That(stats.TotalFlams, Is.EqualTo(1));
+        Assert.That(stats.FlatFlamOverhitsForgiven, Is.EqualTo(1));
+        Assert.That(stats.TotalFlatFlams, Is.EqualTo(2));
+        engine.Reset();
+        Assert.That(stats.FlamsHit + stats.FlatFlamOverhitsForgiven, Is.Zero);
+        Assert.That(stats.TotalFlams + stats.TotalFlatFlams, Is.EqualTo(3));
+    }
+
+    [Test]
     public void RegularExtraUnitUsesStarPowerActivatedBetweenStrikes()
     {
         var firstPhrase = Note(1, 0, flags: NoteFlags.StarPower | NoteFlags.StarPowerStart | NoteFlags.StarPowerEnd);

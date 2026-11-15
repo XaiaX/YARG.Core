@@ -70,12 +70,15 @@ public sealed class KickFlamScoringTests
         Assert.That(engine.BaseNoteScore, Is.EqualTo(2 * unit));
         Press(engine, 1);
         Assert.That(engine.EngineStats.NoteScore, Is.EqualTo(unit));
+        Assert.That(engine.EngineStats.FlamsHit, Is.Zero);
         Press(engine, 1.01);
         Assert.Multiple(() =>
         {
             Assert.That(engine.EngineStats.NoteScore, Is.EqualTo(2 * unit));
             Assert.That(engine.EngineStats.Combo, Is.EqualTo(1));
             Assert.That(engine.EngineStats.NotesHit, Is.EqualTo(1));
+            Assert.That(engine.EngineStats.FlamsHit, Is.EqualTo(1));
+            Assert.That(engine.EngineStats.TotalFlams, Is.EqualTo(1));
             Assert.That(hits, Is.EqualTo(1));
             Assert.That(followups, Is.EqualTo(1));
         });

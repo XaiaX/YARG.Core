@@ -59,26 +59,37 @@ public sealed class ExperimentalDrumScoringReplayTests
         Assert.That(((DrumsStats) result.ResultStats).MisarticulatedHiHats, Is.EqualTo(1));
     }
 
-    [Test]
-    public void Version26DrumPayloadsDefaultToLegacyScoringAndKeepTheirBoundaries()
+    [TestCase(26)]
+    [TestCase(27)]
+    [TestCase(28)]
+    public void DrumStatsKeepPayloadBoundariesAcrossReplayVersions(int version)
     {
         using var memory = new MemoryStream();
         using var writer = new BinaryWriter(memory);
         Parameters().Serialize(writer);
-        memory.Position = memory.Length - 2;
-        new DrumsStats { MisarticulatedHiHats = 3, HiHatSustainBreaks = 1 }.Serialize(writer);
-        memory.SetLength(memory.Length - sizeof(int));
+        if (version == 26) memory.Position = memory.Length - 2;
+        new DrumsStats
+        {
+            MisarticulatedHiHats = 3, HiHatSustainBreaks = 1,
+            FlamsHit = 4, TotalFlams = 5, FlatFlamOverhitsForgiven = 1, TotalFlatFlams = 2,
+        }.Serialize(writer);
+        int trailingFields = version == 26 ? 5 : version == 27 ? 4 : 0;
+        memory.SetLength(memory.Length - trailingFields * sizeof(int));
         memory.Position = memory.Length;
         writer.Write(0x12345678);
         using var bytes = FixedArray<byte>.Alloc((int)memory.Length);
         memory.ToArray().CopyTo(bytes.Span);
         var stream = new FixedArrayStream(bytes);
-        var restored = new DrumsEngineParameters(ref stream, 26);
-        var stats = new DrumsStats(ref stream, 26);
-        Assert.That(restored.LenientHiHatArticulation, Is.False);
-        Assert.That(restored.AlternateGhostScoring, Is.False);
-        Assert.That(stats.MisarticulatedHiHats, Is.Zero);
+        var restored = new DrumsEngineParameters(ref stream, version);
+        var stats = new DrumsStats(ref stream, version);
+        Assert.That(restored.LenientHiHatArticulation, Is.EqualTo(version >= 27));
+        Assert.That(restored.AlternateGhostScoring, Is.EqualTo(version >= 27));
+        Assert.That(stats.MisarticulatedHiHats, Is.EqualTo(version >= 27 ? 3 : 0));
         Assert.That(stats.HiHatSustainBreaks, Is.EqualTo(1));
+        Assert.That(stats.FlamsHit, Is.EqualTo(version >= 28 ? 4 : 0));
+        Assert.That(stats.TotalFlams, Is.EqualTo(version >= 28 ? 5 : 0));
+        Assert.That(stats.FlatFlamOverhitsForgiven, Is.EqualTo(version >= 28 ? 1 : 0));
+        Assert.That(stats.TotalFlatFlams, Is.EqualTo(version >= 28 ? 2 : 0));
         Assert.That(stream.Read<int>(Endianness.Little), Is.EqualTo(0x12345678));
     }
 }

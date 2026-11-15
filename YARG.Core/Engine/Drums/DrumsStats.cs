@@ -49,6 +49,23 @@ namespace YARG.Core.Engine.Drums
         /// </summary>
         public int DynamicsBonus;
 
+        public int FlamsHit;
+        public int TotalFlams;
+        public int FlatFlamOverhitsForgiven;
+        public int TotalFlatFlams;
+
+        internal void CountFlam(bool flat)
+        {
+            if (flat) TotalFlatFlams++;
+            else TotalFlams++;
+        }
+
+        internal void RecordFlamFollowUp(bool flat)
+        {
+            if (flat) FlatFlamOverhitsForgiven++;
+            else FlamsHit++;
+        }
+
         /// <summary>Total optional hi-hat pedal notes on a native Elite chart.</summary>
         public int OptionalPedalNotes;
 
@@ -84,6 +101,10 @@ namespace YARG.Core.Engine.Drums
             AccentsHit = stats.AccentsHit;
             TotalAccents = stats.TotalAccents;
             DynamicsBonus = stats.DynamicsBonus;
+            FlamsHit = stats.FlamsHit;
+            TotalFlams = stats.TotalFlams;
+            FlatFlamOverhitsForgiven = stats.FlatFlamOverhitsForgiven;
+            TotalFlatFlams = stats.TotalFlatFlams;
             OptionalPedalNotes = stats.OptionalPedalNotes;
             OptionalPedalHits = stats.OptionalPedalHits;
             AssistedPedalNotes = stats.AssistedPedalNotes;
@@ -110,6 +131,13 @@ namespace YARG.Core.Engine.Drums
                 HiHatSustainBreaks = stream.Read<int>(Endianness.Little);
             if (version >= ReplayIO.EXPERIMENTAL_DRUM_SCORING_MIN)
                 MisarticulatedHiHats = stream.Read<int>(Endianness.Little);
+            if (version >= ReplayIO.DRUM_FLAM_STATS_MIN)
+            {
+                FlamsHit = stream.Read<int>(Endianness.Little);
+                TotalFlams = stream.Read<int>(Endianness.Little);
+                FlatFlamOverhitsForgiven = stream.Read<int>(Endianness.Little);
+                TotalFlatFlams = stream.Read<int>(Endianness.Little);
+            }
         }
 
         public override void Reset()
@@ -128,6 +156,8 @@ namespace YARG.Core.Engine.Drums
             // TotalAccents = 0;
 
             DynamicsBonus = 0;
+            FlamsHit = 0;
+            FlatFlamOverhitsForgiven = 0;
             // Preserve chart totals and mode across a reset.
             OptionalPedalHits = 0;
             AssistedPedalNotes = 0;
@@ -149,6 +179,10 @@ namespace YARG.Core.Engine.Drums
             writer.Write(OptionalPedalAccuracyEnabled);
             writer.Write(HiHatSustainBreaks);
             writer.Write(MisarticulatedHiHats);
+            writer.Write(FlamsHit);
+            writer.Write(TotalFlams);
+            writer.Write(FlatFlamOverhitsForgiven);
+            writer.Write(TotalFlatFlams);
         }
 
         public void RecordOverhit(int? action)

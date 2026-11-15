@@ -68,6 +68,7 @@ namespace YARG.Core.Engine.Drums
             {
                 bool bonus = !IsFlatHandFlam(pending.Note);
                 if (bonus) AwardFlamUnit();
+                EngineStats.RecordFlamFollowUp(!bonus);
                 OnFlamFollowUp?.Invoke(pending.Note, action, HitVelocity.GetValueOrDefault(), bonus);
             }
             return true;
@@ -216,6 +217,8 @@ namespace YARG.Core.Engine.Drums
                 {
                     if (EngineParameters.ClassicArticulationRuleset >= DrumsEngineParameters.CLASSIC_ARTICULATIONS_V2 && all.Pad == Kick)
                         all.Type = DrumNoteType.Neutral;
+                    if (!note.IsBigRockEnding && !all.IsBigRockEnding && IsScoringFlam(all))
+                        EngineStats.CountFlam(IsFlatHandFlam(all));
                     if(all.IsAccent)
                     {
                         EngineStats.TotalAccents++;
@@ -299,6 +302,7 @@ namespace YARG.Core.Engine.Drums
                         {
                             bool bonus = !IsFlatHandFlam(commit.Note);
                             if (bonus) AwardFlamUnit();
+                            EngineStats.RecordFlamFollowUp(!bonus);
                             OnFlamFollowUp?.Invoke(commit.Note, physical.FollowUpAction, physical.FollowUpVelocity, bonus);
                         }
                     }

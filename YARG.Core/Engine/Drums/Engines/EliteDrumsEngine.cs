@@ -47,6 +47,7 @@ namespace YARG.Core.Engine.Drums.Engines
                 AwardFlamUnit(POINTS_PER_NOTE / divisor);
                 if (divisor > 1) EngineStats.MisarticulatedHiHats++;
             }
+            EngineStats.RecordFlamFollowUp(!bonus);
             IsJudgingMisarticulatedHiHat = bonus && divisor > 1;
             try { OnFlamFollowUp?.Invoke(note, action, _velocity.GetValueOrDefault(), bonus); }
             finally { IsJudgingMisarticulatedHiHat = false; }
@@ -97,6 +98,9 @@ namespace YARG.Core.Engine.Drums.Engines
                 {
                     if (_authoredLanes.Contains(note) && indexed.Add(note))
                         _rollCandidates.Add((note, parent.Time));
+                    if (!parent.IsBigRockEnding && !note.IsBigRockEnding && !note.IsInvisibleTerminator &&
+                        !(_autoHiHatPedal && IsPlayablePedal(note)) && IsScoringFlam(note))
+                        EngineStats.CountFlam(IsFlatHandFlam(note));
                     if (note.IsInvisibleTerminator)
                     {
                         // BaseEngine already excludes BRE parents from the denominator.
