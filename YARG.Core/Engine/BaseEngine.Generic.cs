@@ -56,6 +56,8 @@ namespace YARG.Core.Engine
         public override BaseEngineParameters BaseParameters => EngineParameters;
         public override BaseStats            BaseStats      => EngineStats;
 
+        public override bool HasResolvedFinalNote => Notes.Count > 0 && NoteIndex >= Notes.Count;
+
         protected virtual int WildcardMask => -1;
 
         protected BaseEngine(InstrumentDifficulty<TNoteType> chart, SyncTrack syncTrack,

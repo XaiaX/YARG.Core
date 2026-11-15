@@ -66,6 +66,9 @@ namespace YARG.Core.Engine
 
         public int NoteIndex { get; protected set; }
 
+        /// <summary>Whether every chart note or vocal phrase has been hit or missed.</summary>
+        public virtual bool HasResolvedFinalNote => false;
+
         public double CurrentTime { get; protected set; }
         public double LastUpdateTime { get; protected set; }
 
