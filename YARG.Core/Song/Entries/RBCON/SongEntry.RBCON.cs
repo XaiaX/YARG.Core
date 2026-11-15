@@ -90,6 +90,7 @@ namespace YARG.Core.Song
 
         public string RBSongId => _rbMetadata.SongID;
         public int RBBandDiff => _rbIntensities.Band;
+        public DrumPanning DrumPanning => _rbMetadata.DrumPanning;
 
         protected abstract DateTime MidiLastWriteTime { get; }
 
@@ -133,6 +134,7 @@ namespace YARG.Core.Song
             stream.WriteByte((byte)_rbMetadata.RbVocalGender);
             stream.WriteByte((byte)_rbMetadata.SongTonality);
             stream.WriteByte((byte)_rbMetadata.MidiEncoding);
+            stream.WriteByte((byte)_rbMetadata.DrumPanning);
 
             stream.Write(_rbMetadata.AnimTempo,            Endianness.Little);
             stream.Write(_rbMetadata.VocalSongScrollSpeed, Endianness.Little);
@@ -301,8 +303,22 @@ namespace YARG.Core.Song
                 stream.Dispose();
                 return null;
             }
+            var stemInfos = BuildStemInfos(GlobalAudioHandler.PreferredDrumPanning, ignoreStems);
+            mixer.AddChannels(stream, stemInfos.ToArray());
 
+            if (mixer.Channels.Count == 0)
+            {
+                YargLogger.LogError("Failed to add any stems!");
+                stream.Dispose();
+                mixer.Dispose();
+                return null;
+            }
+            YargLogger.LogFormatInfo("Loaded {0} stems", mixer.Channels.Count);
+            return mixer;
+        }
 
+        internal List<StemInfo> BuildStemInfos(DrumPanningPreference preference, params SongStem[] ignoreStems)
+        {
             var stemInfos = new List<StemInfo>();
 
             if (_indices.Drums.Length > 0 && !ignoreStems.Contains(SongStem.Drums1))
@@ -338,6 +354,19 @@ namespace YARG.Core.Song
                         stemInfos.Add(new StemInfo(SongStem.Drums3, _indices.Drums[4..6], _panning.Drums[8..12]));
                         break;
                 }
+
+                bool swapStereo = (DrumPanning, preference) is
+                    (DrumPanning.Audience, DrumPanningPreference.ForceDrummerPanning) or
+                    (DrumPanning.Drummer, DrumPanningPreference.ForceAudiencePanning);
+                if (swapStereo)
+                {
+                    for (int i = 0; i < stemInfos.Count; i++)
+                    {
+                        var stem = stemInfos[i];
+                        stem.SwapStereo = stem.Indices?.Length == 2;
+                        stemInfos[i] = stem;
+                    }
+                }
             }
 
             if (_indices.Bass.Length > 0 && !ignoreStems.Contains(SongStem.Bass))
@@ -358,17 +387,7 @@ namespace YARG.Core.Song
             if (_indices.Crowd.Length > 0 && !ignoreStems.Contains(SongStem.Crowd))
                 stemInfos.Add(new StemInfo(SongStem.Crowd, _indices.Crowd, _panning.Crowd));
 
-            mixer.AddChannels(stream, stemInfos.ToArray());
-
-            if (mixer.Channels.Count == 0)
-            {
-                YargLogger.LogError("Failed to add any stems!");
-                stream.Dispose();
-                mixer.Dispose();
-                return null;
-            }
-            YargLogger.LogFormatInfo("Loaded {0} stems", mixer.Channels.Count);
-            return mixer;
+            return stemInfos;
         }
 
         public override StemMixer? LoadPreviewAudio(float speed, bool enableCensoring)
@@ -420,6 +439,7 @@ namespace YARG.Core.Song
             _rbMetadata.RbVocalGender  = (RbVocalGender) stream.ReadByte();
             _rbMetadata.SongTonality = (SongTonality)stream.ReadByte();
             _rbMetadata.MidiEncoding = (EncodingType)stream.ReadByte();
+            _rbMetadata.DrumPanning = (DrumPanning)stream.ReadByte();
 
             _rbMetadata.AnimTempo            = stream.Read<uint>(Endianness.Little);
             _rbMetadata.VocalSongScrollSpeed = stream.Read<uint>(Endianness.Little);
@@ -476,7 +496,6 @@ namespace YARG.Core.Song
             float[]? cores = null;
 
             ParseDTA(entry, in baseDTA, ref location, ref volumes, ref pans, ref cores);
-            ParseDTA(entry, in upgradeDTA, ref location, ref volumes, ref pans, ref cores);
             if (entry._updateLayers.Length == 0)
             {
                 ParseDTA(entry, in updateDTA, ref location, ref volumes, ref pans, ref cores);
@@ -488,6 +507,8 @@ namespace YARG.Core.Song
                     ParseDTA(entry, layer.Dta, ref location, ref volumes, ref pans, ref cores);
                 }
             }
+
+            ParseDTA(entry, in upgradeDTA, ref location, ref volumes, ref pans, ref cores);
 
             if (entry._metadata.Name.Length == 0)
             {
@@ -1084,6 +1105,7 @@ namespace YARG.Core.Song
             if (dta.VocalTonicNote != null)       { entry._rbMetadata.VocalTonicNote       = dta.VocalTonicNote.Value; }
             if (dta.VideoVenues != null)          { entry._rbMetadata.VideoVenues          = dta.VideoVenues; }
             if (dta.DrumBank != null)             { entry._rbMetadata.DrumBank             = dta.DrumBank; }
+            if (dta.DrumPanning != null)          { entry._rbMetadata.DrumPanning          = dta.DrumPanning.Value; }
             if (dta.SongID != null)               { entry._rbMetadata.SongID               = dta.SongID; }
             if (dta.SongTonality != null)         { entry._rbMetadata.SongTonality         = dta.SongTonality.Value; }
             if (dta.Soloes != null)               { entry._rbMetadata.Soloes               = dta.Soloes; }

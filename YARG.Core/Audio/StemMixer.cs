@@ -97,12 +97,14 @@ namespace YARG.Core.Audio
             public SongStem Stem;
             public int[]?   Indices;
             public float[]? Panning;
+            public bool     SwapStereo;
 
             public StemInfo(SongStem stem, int[]? indices = null, float[]? panning = null)
             {
                 Stem = stem;
                 Indices = indices;
                 Panning = panning;
+                SwapStereo = false;
             }
 
             public void Deconstruct(out SongStem stem, out int[]? indices, out float[]? panning)

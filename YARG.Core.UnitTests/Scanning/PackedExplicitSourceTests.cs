@@ -3,6 +3,7 @@ using System.Text;
 using Melanchall.DryWetMidi.Common;
 using Melanchall.DryWetMidi.Core;
 using NUnit.Framework;
+using YARG.Core.Audio;
 using YARG.Core.IO;
 using YARG.Core.Song;
 using YARG.Core.Song.Cache;
@@ -79,6 +80,79 @@ public sealed class PackedExplicitSourceTests
         }
     }
 
+    [TestCase("", DrumPanning.Unknown, false)]
+    [TestCase("(drums_panning unknown)", DrumPanning.Unknown, false)]
+    [TestCase("(drums_panning nonstandard)", DrumPanning.Nonstandard, false)]
+    [TestCase("(drums_panning unsupported)", DrumPanning.Unknown, false)]
+    [TestCase("(drums_panning audience drummer)", DrumPanning.Unknown, false)]
+    [TestCase("(drums_panning (audience))", DrumPanning.Unknown, false)]
+    [TestCase("(drums_panning)", DrumPanning.Unknown, false)]
+    [TestCase("(drums_panning audience? )", DrumPanning.Unknown, false)]
+    [TestCase("(drums_panning audience; comment\n)", DrumPanning.Audience, true)]
+    [TestCase("(drums_panning \"audience\")", DrumPanning.Audience, true)]
+    [TestCase("(drums_panning 'audience')", DrumPanning.Audience, true)]
+    [TestCase("(drums_panning audience)", DrumPanning.Audience, true)]
+    [TestCase("(drums_panning drummer)", DrumPanning.Drummer, false)]
+    public void DrumPanningComposesThroughLooseAndPackagedUpdates(string field, DrumPanning expected,
+        bool swapForDrummer)
+    {
+        string update = Path.Combine(_root, "update.dta");
+        string package = Path.Combine(_root, "update.yargup");
+        File.WriteAllText(update, $"({NODE} {field})");
+        YARG.Core.Song.Supplements.SupplementPackageBuilder.Pack(update,
+            YARG.Core.Song.Supplements.SupplementSourceKind.Updates, package);
+
+        WriteDrumPanningBase(3);
+        foreach (string source in new[] { update, package })
+        {
+            foreach (bool quick in new[] { false, true })
+            {
+                var song = Scan(update: source, quick: quick);
+                Assert.That(song.DrumPanning, Is.EqualTo(expected));
+                var stems = song.BuildStemInfos(DrumPanningPreference.ForceDrummerPanning);
+                Assert.That(stems.Single(stem => stem.Stem == SongStem.Drums2).SwapStereo, Is.EqualTo(swapForDrummer));
+            }
+        }
+    }
+
+    [TestCase(1, new int[] { })]
+    [TestCase(2, new[] { 1 })]
+    [TestCase(3, new[] { 2 })]
+    [TestCase(4, new[] { 3 })]
+    [TestCase(5, new[] { 2, 3 })]
+    [TestCase(6, new[] { 1, 2, 3 })]
+    public void OnlyStereoDrumStemsSwapWhenPerspectiveDiffers(int drumChannels, int[] stereoDrumStems)
+    {
+        WriteDrumPanningBase(drumChannels, "(drums_panning drummer)");
+        var song = Scan();
+        Assert.That(song.DrumPanning, Is.EqualTo(DrumPanning.Drummer));
+        var original = song.BuildStemInfos(DrumPanningPreference.DontChange);
+        var forced = song.BuildStemInfos(DrumPanningPreference.ForceAudiencePanning);
+        var matching = song.BuildStemInfos(DrumPanningPreference.ForceDrummerPanning);
+
+        Assert.That(original.Concat(matching).Any(stem => stem.SwapStereo), Is.False);
+        Assert.That(forced.Where(stem => stem.SwapStereo).Select(stem => stem.Stem),
+            Is.EqualTo(stereoDrumStems.Select(number => SongStem.Drums1 + (number - 1))));
+        Assert.That(forced.Select(stem => stem.Stem), Is.EqualTo(original.Select(stem => stem.Stem)));
+        Assert.That(forced.Select(stem => stem.Panning), Is.EqualTo(original.Select(stem => stem.Panning)));
+        Assert.That(forced.Single(stem => stem.Stem == SongStem.Bass).Indices, Has.Length.EqualTo(2));
+        Assert.That(forced.Single(stem => stem.Stem == SongStem.Song).Indices, Has.Length.EqualTo(2));
+    }
+
+    [TestCase("", DrumPanning.Audience)]
+    [TestCase("(drums_panning unknown)", DrumPanning.Unknown)]
+    [TestCase("(drums_panning nonstandard)", DrumPanning.Nonstandard)]
+    [TestCase("(drums_panning unsupported)", DrumPanning.Unknown)]
+    public void DrumPanningOverlayOnlyReplacesBaseWhenFieldIsPresent(string field, DrumPanning expected)
+    {
+        WriteDrumPanningBase(2, "(drums_panning audience)");
+        string update = Path.Combine(_root, "update.dta");
+        File.WriteAllText(update, $"({NODE} {field})");
+        Scan();
+        Assert.That(Scan(SongScanScope.Updates, update).DrumPanning, Is.EqualTo(expected));
+        Assert.That(Scan(update: update, quick: true).DrumPanning, Is.EqualTo(expected));
+    }
+
     [Test]
     public void ArbitraryExternalNamesComposeWithPackedBaseThroughCacheAndScopedRefresh()
     {
@@ -88,13 +162,18 @@ public sealed class PackedExplicitSourceTests
         Directory.CreateDirectory(upgrades);
         string update = Path.Combine(updates, "my-arrangement.dta");
         string upgrade = Path.Combine(upgrades, "my-drums.dta");
-        File.WriteAllText(update, Dta("Selected update"));
+        File.WriteAllText(update, Dta("Selected update", "(elite_drums_author \"Update\") (year_released 2020)"));
         File.WriteAllBytes(Path.Combine(updates, NODE, NODE + "_update.mid"), Midi("PART GUITAR", 96));
-        File.WriteAllText(upgrade, Dta("Selected upgrade"));
+        File.WriteAllText(upgrade, Dta("Selected upgrade", "(elite_drums_author \"Upgrade\")"));
         File.WriteAllBytes(Path.Combine(upgrades, NODE + "_plus.mid"), Midi("PART ELITE_DRUMS", 75));
 
         foreach (bool quick in new[] { false, true })
-            AssertComposition(Scan(update: update, upgrade: upgrade, quick: quick));
+        {
+            var entry = Scan(update: update, upgrade: upgrade, quick: quick);
+            AssertComposition(entry);
+            Assert.That(entry.CharterEliteDrums, Is.EqualTo("Upgrade"));
+            Assert.That(entry.YearAsNumber, Is.EqualTo(2020));
+        }
 
         // Supplement-only work must rebuild just the cached packed base, not traverse the library.
         // This seam observes base reopens, not every filesystem open.
@@ -409,20 +488,43 @@ public sealed class PackedExplicitSourceTests
 
     private static void AssertComposition(RBCONEntry entry)
     {
-        Assert.That(entry.Name.ToString(), Is.EqualTo("Selected update"));
+        Assert.That(entry.Name.ToString(), Is.EqualTo("Selected upgrade"));
         Assert.That(entry[Instrument.FiveFretBass].IsActive(), Is.True);
         Assert.That(entry[Instrument.FiveFretGuitar].IsActive(), Is.True);
         Assert.That(entry.DrumSourcePresence.Elite, Is.EqualTo(DifficultyMask.Expert));
         Assert.That(entry.LoadChart(), Is.Not.Null);
     }
 
-    private static string Dta(string title) => $$"""
+    private static string Dta(string title, string additionalFields = "") => $$"""
         ({{NODE}}
           (name "{{title}}")
+          {{additionalFields}}
           (song (name "songs/{{NODE}}/{{NODE}}")
             (pans (0.0)) (vols (0.0)) (cores (0.0)))
         )
         """;
+
+    private void WriteDrumPanningBase(int drumChannels, string field = "")
+    {
+        string drums = string.Join(" ", Enumerable.Range(0, drumChannels));
+        string pans = string.Join(" ", Enumerable.Range(0, drumChannels + 4).Select(i => i % 2 == 0 ? "-1.0" : "1.0"));
+        string zeros = string.Join(" ", Enumerable.Repeat("0.0", drumChannels + 4));
+        string dta = $$"""
+            ({{NODE}}
+              (name "Packed base")
+              {{field}}
+              (song (name "songs/{{NODE}}/{{NODE}}")
+                (tracks ((drum ({{drums}})) (bass ({{drumChannels}} {{drumChannels + 1}}))))
+                (pans ({{pans}})) (vols ({{zeros}})) (cores ({{zeros}})))
+            )
+            """;
+        WritePackage(_package, new Dictionary<string, byte[]>
+        {
+            ["songs/songs.dta"] = Encoding.UTF8.GetBytes(dta),
+            [$"songs/{NODE}/{NODE}.mid"] = Midi("PART BASS", 96),
+            [$"songs/{NODE}/{NODE}.mogg"] = BitConverter.GetBytes(RBCONEntry.UNENCRYPTED_MOGG)
+        });
+    }
 
     private static byte[] Midi(string track, byte note)
     {

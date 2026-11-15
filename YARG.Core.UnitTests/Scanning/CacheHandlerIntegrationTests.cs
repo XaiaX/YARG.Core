@@ -383,7 +383,7 @@ public sealed class CacheHandlerIntegrationTests
         foreach (bool quick in new[] { false, true })
         {
             var entry = SuccessfulEntry(Explicit(SongScanScope.All, update, upgrade, quick));
-            AssertEntry(entry, "Update", true);
+            AssertEntry(entry, "Upgrade", true);
             Assert.That(entry.DrumSourcePresence.Elite, Is.EqualTo(DifficultyMask.Expert));
             Assert.That(entry.LoadChart(), Is.Not.Null);
         }

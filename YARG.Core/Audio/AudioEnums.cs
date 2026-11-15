@@ -22,6 +22,13 @@
         VenueSample,
     }
 
+    public enum DrumPanningPreference
+    {
+        DontChange,
+        ForceAudiencePanning,
+        ForceDrummerPanning,
+    }
+
     public enum SfxSample
     {
         NoteMiss,

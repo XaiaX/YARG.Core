@@ -25,6 +25,14 @@ namespace YARG.Core.Song
         UTF32
     };
 
+    public enum DrumPanning : byte
+    {
+        Unknown,
+        Audience,
+        Drummer,
+        Nonstandard,
+    }
+
     public struct RBMetadata
     {
         public static readonly RBMetadata Default = new()
@@ -48,6 +56,7 @@ namespace YARG.Core.Song
 
         public string SongID;
         public string DrumBank;
+        public DrumPanning DrumPanning;
         public string VocalPercussionBank;
 
         public uint AnimTempo;

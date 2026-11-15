@@ -40,6 +40,7 @@ namespace YARG.Core.IO
         public string? SongID;
         public uint? AnimTempo;
         public string? DrumBank;
+        public DrumPanning? DrumPanning;
         public string? VocalPercussionBank;
         public uint? VocalSongScrollSpeed;
         public RbVocalGender? VocalGender;
@@ -223,6 +224,27 @@ namespace YARG.Core.IO
                     case "base_points": /*BasePoints = YARGDTAReader.Extract<uint>(ref container);*/ break;
                     case "band_fail_cue": /*BandFailCue = YARGDTAReader.ExtractText(ref container);*/ break;
                     case "drum_bank": DrumBank = YARGDTAReader.ExtractText(ref container); break;
+                    case "drums_panning":
+                    {
+                        // Require a single value. An explicit invalid value clears any earlier declaration.
+                        var field = container;
+                        int next = YARGDTAReader.SkipWhitespace(ref field);
+                        string? value = next switch
+                        {
+                            0 or '(' or ')' => null,
+                            '"' or '\'' or '{' => YARGDTAReader.ExtractText(ref field),
+                            _ => YARGDTAReader.GetNameOfNode(ref field, false),
+                        };
+                        DrumPanning = YARGDTAReader.SkipWhitespace(ref field) == ')' ? value switch
+                        {
+                            "unknown" => Song.DrumPanning.Unknown,
+                            "audience" => Song.DrumPanning.Audience,
+                            "drummer" => Song.DrumPanning.Drummer,
+                            "nonstandard" => Song.DrumPanning.Nonstandard,
+                            _ => Song.DrumPanning.Unknown,
+                        } : Song.DrumPanning.Unknown;
+                        break;
+                    }
                     case "song_length": SongLength = YARGDTAReader.ExtractInteger<long>(ref container); break;
                     case "sub_genre": Subgenre = YARGDTAReader.ExtractText(ref container); break;
                     case "author": Charter = YARGDTAReader.ExtractTextBytes(ref container); break;

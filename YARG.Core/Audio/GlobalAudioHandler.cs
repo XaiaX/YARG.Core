@@ -54,6 +54,7 @@ namespace YARG.Core.Audio
 
         public static bool UseWhammyFx;
         public static bool IsChipmunkSpeedup;
+        public static volatile DrumPanningPreference PreferredDrumPanning;
 
         /// <summary>
         /// The number of semitones to bend the pitch by. Must be at least 1;

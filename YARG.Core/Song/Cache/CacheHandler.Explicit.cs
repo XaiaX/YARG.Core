@@ -15,7 +15,7 @@ namespace YARG.Core.Song.Cache
 {
     public partial class CacheHandler
     {
-        private const int EXPLICIT_VERSION = 2;
+        private const int EXPLICIT_VERSION = 3;
         private SongSourceConfiguration? explicitSources;
         private readonly List<BaseDescriptor> baseDescriptors = new();
         private HashSet<string>? rebuildNodes;
