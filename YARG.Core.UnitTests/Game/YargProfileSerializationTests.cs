@@ -22,6 +22,7 @@ public sealed class YargProfileSerializationTests
         original.NoteSpeed = 8.5f;
         original.LeftyFlip = true;
         original.RangeEnabled = false;
+        original.UseVolumeCymbals = false;
 
         byte[] bytes;
         using (var ms = new MemoryStream())
@@ -44,9 +45,58 @@ public sealed class YargProfileSerializationTests
             Assert.That(deserialized.NoteSpeed, Is.EqualTo(8.5f));
             Assert.That(deserialized.LeftyFlip, Is.True);
             Assert.That(deserialized.RangeEnabled, Is.False);
+            Assert.That(deserialized.UseVolumeCymbals, Is.True, "The local cymbal model choice is absent from replay data.");
             Assert.That(deserialized.Name, Is.EqualTo("TestProfile"));
             Assert.That(deserialized.Version, Is.EqualTo(20));
         });
+    }
+
+    [Test]
+    public void VolumeCymbalsDefaultOnAndPreserveEachProfilesSavedChoice()
+    {
+        var existing = JsonConvert.DeserializeObject<YargProfile>("{}")!;
+        var experimental = new YargProfile();
+        Assert.That(experimental.UseVolumeCymbals, Is.True);
+        Assert.That(existing.UseVolumeCymbals, Is.True);
+        Assert.That(existing.OpenHatGlow, Is.EqualTo(DrumOpenHatGlow.PulsingShadow));
+        Assert.That(existing.OpenHatPulseCadence, Is.EqualTo(DrumOpenHatPulseCadence.Auto));
+        experimental.OpenHatPulseCadence = DrumOpenHatPulseCadence.Eighth;
+        experimental.OpenHatGlow = DrumOpenHatGlow.CircularSweep;
+        var restored = JsonConvert.DeserializeObject<YargProfile>(JsonConvert.SerializeObject(experimental))!;
+        Assert.That(restored.OpenHatPulseCadence, Is.EqualTo(DrumOpenHatPulseCadence.Eighth));
+        Assert.That(restored.OpenHatGlow, Is.EqualTo(DrumOpenHatGlow.CircularSweep));
+        Assert.That(JsonConvert.DeserializeObject<YargProfile>("{\"OpenHatGlow\":0}")!.OpenHatGlow,
+            Is.EqualTo(DrumOpenHatGlow.Static));
+        Assert.That(JsonConvert.DeserializeObject<YargProfile>("{\"OpenHatGlow\":99}")!.OpenHatGlow,
+            Is.EqualTo(DrumOpenHatGlow.PulsingShadow));
+        existing.UseVolumeCymbals = false;
+        var originalModels = JsonConvert.DeserializeObject<YargProfile>(JsonConvert.SerializeObject(existing))!;
+        Assert.That(originalModels.UseVolumeCymbals, Is.False);
+        Assert.That(restored.UseVolumeCymbals, Is.True);
+    }
+
+    [TestCase("{}", 0)]
+    [TestCase("{\"EighthNoteOpenHatPulse\":false}", 1)]
+    [TestCase("{\"EighthNoteOpenHatPulse\":true}", 2)]
+    [TestCase("{\"EighthNoteOpenHatPulse\":true,\"OpenHatPulseCadence\":0}", 0)]
+    [TestCase("{\"OpenHatPulseCadence\":0,\"EighthNoteOpenHatPulse\":true}", 0)]
+    [TestCase("{\"OpenHatPulseCadence\":99}", 0)]
+    public void OpenHatCadenceMigratesSavedChoices(string json, int expected)
+    {
+        var saved = Newtonsoft.Json.Linq.JObject.FromObject(JsonConvert.DeserializeObject<YargProfile>(json)!);
+        Assert.That((int?)saved["OpenHatPulseCadence"], Is.EqualTo(expected));
+        Assert.That(saved.ContainsKey("EighthNoteOpenHatPulse"), Is.False);
+    }
+
+    [TestCase(2, "WholeSurface")]
+    [TestCase(4, "StaticShadow")]
+    [TestCase(5, "PulsingShadow")]
+    public void ShadowGlowModesSurviveProfileReload(int value, string name)
+    {
+        var profile = JsonConvert.DeserializeObject<YargProfile>($"{{\"OpenHatGlow\":{value}}}")!;
+        Assert.That(profile.OpenHatGlow.ToString(), Is.EqualTo(name));
+        var restored = JsonConvert.DeserializeObject<YargProfile>(JsonConvert.SerializeObject(profile))!;
+        Assert.That(restored.OpenHatGlow, Is.EqualTo(profile.OpenHatGlow));
     }
 
     [Test]

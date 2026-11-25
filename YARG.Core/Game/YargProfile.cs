@@ -64,6 +64,28 @@ namespace YARG.Core.Game
 
         public bool UseCymbalModels;
 
+        public const bool DEFAULT_USE_VOLUME_CYMBALS = true;
+
+        /// <summary>Local MIDI Drumkit profile preference for the volume-based Elite cymbal models.</summary>
+        public bool UseVolumeCymbals = DEFAULT_USE_VOLUME_CYMBALS;
+
+        /// <summary>Local presentation of the experimental open hi-hat well.</summary>
+        public DrumOpenHatGlow OpenHatGlow = DrumOpenHatGlowExtensions.DEFAULT_MODE;
+        private DrumOpenHatPulseCadence? _openHatPulseCadence;
+        public DrumOpenHatPulseCadence OpenHatPulseCadence
+        {
+            get => _openHatPulseCadence ?? DrumOpenHatPulseCadence.Auto;
+            set => _openHatPulseCadence = value is DrumOpenHatPulseCadence.Quarter or DrumOpenHatPulseCadence.Eighth
+                ? value : DrumOpenHatPulseCadence.Auto;
+        }
+
+        // Older profiles saved the checkbox. An explicit new choice wins in either JSON key order.
+        [JsonProperty("EighthNoteOpenHatPulse")]
+        private bool LegacyEighthNoteOpenHatPulse
+        {
+            set => _openHatPulseCadence ??= value ? DrumOpenHatPulseCadence.Eighth : DrumOpenHatPulseCadence.Quarter;
+        }
+
         public OpenLaneDisplayType OpenLaneDisplayType;
 
         public StarPowerActivationType StarPowerActivationType;
@@ -956,6 +978,10 @@ namespace YARG.Core.Game
         [OnDeserialized]
         public void ValidateJsonDeserialization(StreamingContext context)
         {
+            if (OpenHatGlow is not (DrumOpenHatGlow.Static or DrumOpenHatGlow.Radial or DrumOpenHatGlow.WholeSurface or DrumOpenHatGlow.CircularSweep
+                or DrumOpenHatGlow.StaticShadow or DrumOpenHatGlow.PulsingShadow))
+                OpenHatGlow = DrumOpenHatGlowExtensions.DEFAULT_MODE;
+
             // Seed the effective harmony index from the saved preference; it is
             // re-resolved against each song's part count in difficulty select.
             _harmonyIndex = _harmonyIndexFallback;
