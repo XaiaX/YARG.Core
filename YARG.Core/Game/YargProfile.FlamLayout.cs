@@ -46,9 +46,11 @@ namespace YARG.Core.Game
         }
 
         [OnDeserializing]
-        private void PrepareFlamLayoutJsonDeserialization(StreamingContext context)
+        private void PrepareProfileSettingsDeserialization(StreamingContext context)
         {
             _flamLayout = null;
+            AlwaysShowFretDots = ColoredFretDots = ColoredHeldFretDots = null;
+            FretDotSubdivision = null;
         }
 
         private static bool IsValidFlamLayout(DrumFlamLayout value) =>

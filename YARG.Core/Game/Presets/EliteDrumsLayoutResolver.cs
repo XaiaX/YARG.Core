@@ -35,9 +35,25 @@ namespace YARG.Core.Game
         public IReadOnlyDictionary<string, int> SourceToLane { get; }
         public IReadOnlyDictionary<int, int> SavedColumnToLane { get; }
         public EliteDrumsLayoutKickMode KickMode { get; }
-        internal EliteDrumsResolvedLayout(List<EliteDrumsResolvedLane> lanes)
+        public bool GrowHighway { get; }
+        public bool FitGemsToFret { get; }
+        public float TotalWeight { get; }
+        public bool HasUnequalFretWidths { get; }
+        private readonly float[] _weightEdges;
+
+        internal EliteDrumsResolvedLayout(List<EliteDrumsResolvedLane> lanes, EliteDrumsLayoutPreset preset)
         {
             Lanes = lanes.AsReadOnly();
+            GrowHighway = preset.GrowHighway;
+            FitGemsToFret = preset.FitGemsToFret;
+            _weightEdges = new float[lanes.Count + 1];
+            for (int i = 0; i < lanes.Count; i++)
+            {
+                float weight = preset.GetFretWeight(lanes[i].SavedColumn);
+                _weightEdges[i + 1] = _weightEdges[i] + weight;
+                if (i > 0 && weight != _weightEdges[1]) HasUnequalFretWidths = true;
+            }
+            TotalWeight = _weightEdges[lanes.Count];
             var sources = new Dictionary<string, int>(StringComparer.Ordinal);
             foreach (var lane in lanes)
                 foreach (string source in lane.Sources) sources.Add(source, lane.Index);
@@ -54,10 +70,31 @@ namespace YARG.Core.Game
             return Lanes.Count == 0 ? 0 : highwayWidth / Lanes.Count;
         }
 
+        /// <summary>Normalized left-to-right boundaries. Null denotes equal widths, including an empty preview.</summary>
+        public float[]? GetRestingEdges(bool lefty)
+        {
+            if (!HasUnequalFretWidths) return null;
+            var edges = new float[Lanes.Count + 1];
+            for (int i = 1; i < Lanes.Count; i++)
+                edges[i] = lefty ? 1f - _weightEdges[Lanes.Count - i] / TotalWeight : _weightEdges[i] / TotalWeight;
+            edges[Lanes.Count] = 1f;
+            return edges;
+        }
+
+        public float GetLaneWidth(int lane, float highwayWidth)
+        {
+            if (lane < 0 || lane >= Lanes.Count) throw new ArgumentOutOfRangeException(nameof(lane));
+            if (float.IsNaN(highwayWidth) || float.IsInfinity(highwayWidth) || highwayWidth <= 0)
+                throw new ArgumentOutOfRangeException(nameof(highwayWidth));
+            return highwayWidth * ((_weightEdges[lane + 1] - _weightEdges[lane]) / TotalWeight);
+        }
+
         public float GetLaneX(int lane, float highwayWidth = 1, bool lefty = false)
         {
             if (lane < 0 || lane >= Lanes.Count) throw new ArgumentOutOfRangeException(nameof(lane));
-            float x = (lane + 0.5f) * GetLaneWidth(highwayWidth) - highwayWidth / 2;
+            if (float.IsNaN(highwayWidth) || float.IsInfinity(highwayWidth) || highwayWidth <= 0)
+                throw new ArgumentOutOfRangeException(nameof(highwayWidth));
+            float x = (_weightEdges[lane] + _weightEdges[lane + 1] - TotalWeight) * (highwayWidth / (2f * TotalWeight));
             return lefty ? -x : x;
         }
 
@@ -105,7 +142,7 @@ namespace YARG.Core.Game
             for (int column = 0; column < preset.Slots.Length; column++)
                 if (preset.Slots[column].Kind != EliteDrumsLayoutSlotKind.Empty)
                     lanes.Add(new EliteDrumsResolvedLane(column, lanes.Count, preset.Slots[column]));
-            return new EliteDrumsResolvedLayout(lanes);
+            return new EliteDrumsResolvedLayout(lanes, preset);
         }
     }
 }

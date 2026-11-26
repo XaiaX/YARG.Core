@@ -96,6 +96,68 @@ namespace YARG.Core.Game
 
         public static ColorProfile Default = new("Default", true);
 
+        public static readonly ColorProfile EliteCompact = new("Elite Compact", true)
+        {
+            EliteDrums = new EliteDrumsColors
+            {
+                HatIndifferentNote = Color.FromArgb(0xFF, 0xC4, 0x08),
+                HatOpenNote = Color.FromArgb(0xFF, 0xCE, 0x00),
+                HatClosedNote = Color.FromArgb(0xFF, 0xAE, 0x10),
+                LeftCrashNote = Color.FromArgb(0xB0, 0x00, 0xFF),
+                RightCrashNote = Color.FromArgb(0x79, 0xD3, 0x04),
+                Tom1Note = Color.FromArgb(0x50, 0xA0, 0xFF),
+                Tom2Note = Color.FromArgb(0x40, 0x70, 0xFF),
+                Tom3Note = Color.FromArgb(0x00, 0x00, 0xC0),
+                KickNote = Color.FromArgb(0xFF, 0x84, 0x00),
+                DoubleKickNote = Color.FromArgb(0x09, 0x07, 0x00),
+                KickFlamNote = Color.FromArgb(0xD5, 0x00, 0xFF),
+                StompNote = Color.FromArgb(0x00, 0x7B, 0xFF),
+                SplashNote = Color.FromArgb(0xC0, 0x00, 0xC0),
+                SnareStarpower = Color.FromArgb(0xFF, 0xD0, 0xD0),
+                HatOpenStarpower = Color.FromArgb(0xE0, 0xF8, 0xFF),
+                HatClosedStarpower = Color.FromArgb(0xFF, 0xF0, 0xCE),
+                LeftCrashStarpower = Color.FromArgb(0xFF, 0xE0, 0xFF),
+                RideStarpower = Color.FromArgb(0xFF, 0xE0, 0xCC),
+                RightCrashStarpower = Color.FromArgb(0xE0, 0xFF, 0xE0),
+                StompStarpower = Color.FromArgb(0xD0, 0xD0, 0xFF),
+                SplashStarpower = Color.FromArgb(0xFF, 0xD0, 0xFF),
+                LeftCrashInputEffect = Color.FromArgb(0xB0, 0x00, 0xFF),
+                Tom1InputEffect = Color.FromArgb(0x50, 0xA0, 0xFF),
+                Tom2InputEffect = Color.FromArgb(0x30, 0x60, 0xE0),
+                Tom3InputEffect = Color.FromArgb(0x10, 0x20, 0xD0),
+                KickInputEffect = Color.FromArgb(0xFF, 0x84, 0x00),
+                StompInputEffect = Color.FromArgb(0x00, 0x7B, 0xFF),
+                SplashInputEffect = Color.FromArgb(0xC0, 0x00, 0xC0),
+                Fret6 = Color.FromArgb(0xAA, 0x00, 0xFF),
+                Fret7 = Color.FromArgb(0x00, 0x00, 0xA0),
+                Fret8 = Color.FromArgb(0xD0, 0xD0, 0xD0),
+                Fret9 = Color.FromArgb(0x70, 0x70, 0x70),
+                Fret10 = Color.FromArgb(0x40, 0x40, 0x40),
+                Fret6Inner = Color.FromArgb(0xAA, 0x00, 0xFF),
+                Fret7Inner = Color.FromArgb(0x00, 0x00, 0xA0),
+                Fret8Inner = Color.FromArgb(0xA0, 0xA0, 0xA0),
+                Fret9Inner = Color.FromArgb(0x70, 0x70, 0x70),
+                Fret10Inner = Color.FromArgb(0x40, 0x40, 0x40),
+            }
+        };
+
+        /// <summary>Resolve the built-in Default selection for Compact, including a renamed copy of the layout.</summary>
+        public static ColorProfile ForEliteLayout(ColorProfile selected, EliteDrumsLayoutPreset? layout)
+        {
+            if (selected != Default) return selected;
+            if (layout == null) return EliteCompact;
+            var compact = EliteDrumsLayoutPreset.Compact;
+            if (layout.Slots.Length != compact.Slots.Length) return selected;
+            for (int i = 0; i < compact.Slots.Length; i++)
+            {
+                var slot = layout.Slots[i];
+                var expected = compact.Slots[i];
+                if (slot?.Kind != expected.Kind || slot.Drum != expected.Drum || slot.Cymbal != expected.Cymbal)
+                    return selected;
+            }
+            return EliteCompact;
+        }
+
         public static ColorProfile CircularDefault = new("Circular", true)
         {
             EliteDrums = new EliteDrumsColors(),
@@ -244,7 +306,8 @@ namespace YARG.Core.Game
         {
             Default,
             CircularDefault,
-            AprilFoolsDefault
+            AprilFoolsDefault,
+            EliteCompact
         };
     }
 }

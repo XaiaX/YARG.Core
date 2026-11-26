@@ -14,6 +14,8 @@ using YARG.Core.IO;
 
 namespace YARG.Core.Game
 {
+    public enum EliteFretGradient { Interlocking, Vertical, Diagonal }
+
     public partial class YargProfile
     {
         /// <summary>
@@ -37,6 +39,28 @@ namespace YARG.Core.Game
         public string Name;
 
         public bool IsBot;
+
+        public bool DynamicFretWidths = true;
+        public bool ExpandFretsForFlams;
+        public bool AutomaticFretColors;
+        public EliteFretGradient FretGradient;
+        public bool? AlwaysShowFretDots = false;
+        public bool? ColoredFretDots = false;
+        public bool? ColoredHeldFretDots = false;
+        public int? FretDotSubdivision = 32;
+
+        public bool DiamondFretDots;
+        public int FretDotSizePercent = 100;
+        public bool MarkCollisionFrets = true;
+        public float SmallFretDotPercent
+        {
+            get => _smallFretDotPercent ?? 50f;
+            set => _smallFretDotPercent = value;
+        }
+        private float? _smallFretDotPercent;
+        [JsonProperty("FretDotStartPercentOfFull")]
+        private int? LegacyFretDotStart { set => _legacyFretDotStart = value; }
+        private int? _legacyFretDotStart;
 
         /// <summary>
         /// Whether Maestro should keep this profile out of newly started songs.
@@ -978,6 +1002,11 @@ namespace YARG.Core.Game
         [OnDeserialized]
         public void ValidateJsonDeserialization(StreamingContext context)
         {
+            if (_legacyFretDotStart.HasValue && !_smallFretDotPercent.HasValue)
+            {
+                SmallFretDotPercent = Math.Clamp(FretDotSizePercent, 25, 200) *
+                    Math.Clamp(_legacyFretDotStart.Value, 25, 100) / 100f;
+            }
             if (OpenHatGlow is not (DrumOpenHatGlow.Static or DrumOpenHatGlow.Radial or DrumOpenHatGlow.WholeSurface or DrumOpenHatGlow.CircularSweep
                 or DrumOpenHatGlow.StaticShadow or DrumOpenHatGlow.PulsingShadow))
                 OpenHatGlow = DrumOpenHatGlowExtensions.DEFAULT_MODE;

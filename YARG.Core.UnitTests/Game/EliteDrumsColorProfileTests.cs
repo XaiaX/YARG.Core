@@ -18,6 +18,20 @@ public class EliteDrumsColorProfileTests
     private static readonly FieldInfo[] ColorFields = typeof(ColorProfile.EliteDrumsColors)
         .GetFields().Where(field => field.FieldType == typeof(Color)).ToArray();
 
+    [Test]
+    public void CompactUsesItsKitPaletteForTheDefaultSelectionAndHonorsCustomColors()
+    {
+        var compact = (EliteDrumsLayoutPreset)EliteDrumsLayoutPreset.Compact.CopyWithNewName("Five lanes");
+        var colors = ColorProfile.ForEliteLayout(ColorProfile.Default, compact);
+        Assert.That(colors, Is.SameAs(ColorProfile.EliteCompact));
+        Assert.That(colors.EliteDrums.LeftCrashNote, Is.EqualTo(Color.FromArgb(0xB0, 0x00, 0xFF)));
+        Assert.That(new[] { colors.EliteDrums.Tom1Note, colors.EliteDrums.Tom2Note, colors.EliteDrums.Tom3Note },
+            Is.EqualTo(new[] { Color.FromArgb(0x50, 0xA0, 0xFF), Color.FromArgb(0x40, 0x70, 0xFF), Color.FromArgb(0, 0, 0xC0) }));
+        var custom = (ColorProfile)ColorProfile.Default.CopyWithNewName("My colors");
+        Assert.That(ColorProfile.ForEliteLayout(custom, compact), Is.SameAs(custom));
+        Assert.That(ColorProfile.ForEliteLayout(ColorProfile.Default, EliteDrumsLayoutPreset.Full), Is.SameAs(ColorProfile.Default));
+    }
+
     private static void AssertColors(ColorProfile.EliteDrumsColors actual, ColorProfile.EliteDrumsColors expected)
     {
         foreach (var field in ColorFields)

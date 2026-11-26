@@ -31,6 +31,38 @@ namespace YARG.Core.UnitTests.Game
         }
 
         [Test]
+        public void RestingWidthsUseOnlyActiveColumnsAndMirrorTheirBoundaries()
+        {
+            var preset = EliteDrumsLayoutPreset.Compact;
+            preset.FretWeights[0] = preset.FretWeights[1] = preset.FretWeights[9] = 2f;
+            preset.GrowHighway = preset.FitGemsToFret = true;
+            var restored = JsonConvert.DeserializeObject<EliteDrumsLayoutPreset>(JsonConvert.SerializeObject(preset))!;
+            var copy = restored.Copy();
+            var layout = EliteDrumsLayoutResolver.Resolve(copy);
+            copy.FretWeights[0] = .5f;
+            Assert.That(restored.FretWeights[0], Is.EqualTo(2f));
+            Assert.That(layout.TotalWeight, Is.EqualTo(7f));
+            Assert.That(layout.GrowHighway && layout.FitGemsToFret, Is.True);
+            Assert.That(layout.GetLaneWidth(0, 7f), Is.EqualTo(2f).Within(.00001f));
+            Assert.That(layout.GetLaneX(0, 7f), Is.EqualTo(-2.5f).Within(.00001f));
+            Assert.That(layout.GetLaneX(0, 7f, true), Is.EqualTo(2.5f).Within(.00001f));
+            Assert.That(layout.GetRestingEdges(false)!, Is.EqualTo(new[] {0f, 2f/7, 4f/7, 5f/7, 6f/7, 1f}).Within(.00001f));
+            Assert.That(layout.GetRestingEdges(true)!, Is.EqualTo(new[] {0f, 1f/7, 2f/7, 3f/7, 5f/7, 1f}).Within(.00001f));
+            Assert.That(EliteDrumsLayoutResolver.Resolve(EliteDrumsLayoutPreset.Full).GetRestingEdges(false), Is.Null);
+            Assert.That(EliteDrumsLayoutResolver.PreviewResolve(new EliteDrumsLayoutPreset()).GetRestingEdges(true), Is.Null);
+        }
+
+        [Test]
+        public void OldAndPartialWeightListsProduceTenValidSavedColumnWeights()
+        {
+            var old = JsonConvert.DeserializeObject<EliteDrumsLayoutPreset>("{}")!;
+            Assert.That(old.FretWeights, Is.EqualTo(Enumerable.Repeat(1f, 10)));
+            Assert.That(old.GrowHighway || old.FitGemsToFret, Is.False);
+            var partial = JsonConvert.DeserializeObject<EliteDrumsLayoutPreset>(@"{""FretWeights"":[0.1, 3, 1.2]}")!;
+            Assert.That(partial.FretWeights, Is.EqualTo(new[] {.5f, 2f, 1.2f, 1f, 1f, 1f, 1f, 1f, 1f, 1f}));
+        }
+
+        [Test]
         public void DefaultsAreCompleteStableAndDetached()
         {
             var compact = EliteDrumsLayoutPreset.Compact;

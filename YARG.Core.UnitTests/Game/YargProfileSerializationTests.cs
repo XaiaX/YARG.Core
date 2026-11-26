@@ -75,6 +75,58 @@ public sealed class YargProfileSerializationTests
         Assert.That(restored.UseVolumeCymbals, Is.True);
     }
 
+    [TestCase(EliteFretGradient.Interlocking)]
+    [TestCase(EliteFretGradient.Vertical)]
+    [TestCase(EliteFretGradient.Diagonal)]
+    public void AutomaticFretGradientRoundTrips(EliteFretGradient mode)
+    {
+        var profile = JsonConvert.DeserializeObject<YargProfile>("{\"AutomaticFretColors\":true}")!;
+        Assert.That(profile.FretGradient, Is.EqualTo(EliteFretGradient.Interlocking));
+        profile.FretGradient = mode;
+        var saved = JsonConvert.DeserializeObject<YargProfile>(JsonConvert.SerializeObject(profile))!;
+        Assert.That(saved.AutomaticFretColors, Is.True);
+        Assert.That(saved.FretGradient, Is.EqualTo(mode));
+    }
+
+    [Test]
+    public void DotSettingsSurviveTheInitialProfileSaveBeforeGlobalSettingsLoad()
+    {
+        YargProfile Reload(YargProfile profile) =>
+            JsonConvert.DeserializeObject<YargProfile>(JsonConvert.SerializeObject(profile))!;
+        var older = Reload(JsonConvert.DeserializeObject<YargProfile>("{}")!);
+        Assert.That(older.AlwaysShowFretDots, Is.Null);
+        Assert.That(older.FretDotSubdivision, Is.Null);
+        Assert.That(older.DynamicFretWidths, Is.True);
+        Assert.That(older.FretDotSizePercent, Is.EqualTo(100));
+
+        var saved = Reload(new YargProfile
+        {
+            DynamicFretWidths = false, AlwaysShowFretDots = true, ColoredFretDots = true,
+            ColoredHeldFretDots = false, FretDotSubdivision = 16, FretDotSizePercent = 150
+        });
+        Assert.That(saved.DynamicFretWidths, Is.False);
+        Assert.That(saved.AlwaysShowFretDots, Is.True);
+        Assert.That(saved.ColoredFretDots, Is.True);
+        Assert.That(saved.ColoredHeldFretDots, Is.False);
+        Assert.That(saved.FretDotSubdivision, Is.EqualTo(16));
+        Assert.That(saved.FretDotSizePercent, Is.EqualTo(150));
+    }
+
+    [Test]
+    public void RelativeSmallDotSizeMigratesToAnIndependentAbsoluteSize()
+    {
+        var profile = JsonConvert.DeserializeObject<YargProfile>(
+            "{\"FretDotStartPercentOfFull\":50,\"FretDotSizePercent\":150}")!;
+        Assert.That(profile.SmallFretDotPercent, Is.EqualTo(75f));
+        profile.FretDotSizePercent = 200;
+        profile.MarkCollisionFrets = false;
+        var saved = JsonConvert.SerializeObject(profile);
+        Assert.That(saved, Does.Not.Contain("FretDotStartPercentOfFull"));
+        var restored = JsonConvert.DeserializeObject<YargProfile>(saved)!;
+        Assert.That(restored.SmallFretDotPercent, Is.EqualTo(75f));
+        Assert.That(restored.MarkCollisionFrets, Is.False);
+    }
+
     [TestCase("{}", 0)]
     [TestCase("{\"EighthNoteOpenHatPulse\":false}", 1)]
     [TestCase("{\"EighthNoteOpenHatPulse\":true}", 2)]

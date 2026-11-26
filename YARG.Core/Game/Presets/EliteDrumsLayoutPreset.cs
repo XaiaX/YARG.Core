@@ -45,6 +45,20 @@ namespace YARG.Core.Game
         public static readonly Guid FullId = new Guid("611d5dc0-e3c2-4fd6-8913-693ce1be0a84");
 
         public int SchemaVersion = CURRENT_SCHEMA_VERSION;
+        public bool GrowHighway;
+        public bool FitGemsToFret;
+        public float[] FretWeights = Enumerable.Repeat(1f, SLOT_COUNT).ToArray();
+
+        public float GetFretWeight(int column)
+        {
+            if ((uint)column >= SLOT_COUNT) throw new ArgumentOutOfRangeException(nameof(column));
+            if (FretWeights == null || column >= FretWeights.Length) return 1f;
+            float weight = FretWeights[column];
+            return float.IsNaN(weight) || float.IsInfinity(weight) ? 1f : Math.Clamp(weight, 0.5f, 2f);
+        }
+
+        private float[] CopyFretWeights() => Enumerable.Range(0, SLOT_COUNT).Select(GetFretWeight).ToArray();
+
         public EliteDrumsLayoutSlot[] Slots = CreateEmptySlots();
         public EliteDrumsLayoutMerge[] Merges = Array.Empty<EliteDrumsLayoutMerge>();
 
@@ -94,6 +108,7 @@ namespace YARG.Core.Game
             var copy = new EliteDrumsLayoutPreset(Name, DefaultPreset)
             {
                 Id = Id, Type = Type, Path = Path, SchemaVersion = SchemaVersion,
+                GrowHighway = GrowHighway, FitGemsToFret = FitGemsToFret, FretWeights = CopyFretWeights(),
                 Slots = Slots == null ? null! : Slots.Select(slot => slot?.Copy()!).ToArray(),
                 Merges = Merges == null ? null! : Merges.Select(merge => merge?.Copy()!).ToArray()
             };
@@ -102,7 +117,11 @@ namespace YARG.Core.Game
         }
 
         [OnDeserialized]
-        private void OnDeserialized(StreamingContext context) => UpgradeLegacySchema();
+        private void OnDeserialized(StreamingContext context)
+        {
+            FretWeights = CopyFretWeights();
+            UpgradeLegacySchema();
+        }
 
         private void UpgradeLegacySchema()
         {
