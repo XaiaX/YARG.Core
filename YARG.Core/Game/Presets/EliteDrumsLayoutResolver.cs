@@ -83,12 +83,14 @@ namespace YARG.Core.Game
             return edges;
         }
 
+        public float GetLaneWeight(int lane) => _weightEdges[lane + 1] - _weightEdges[lane];
+
         public float GetLaneWidth(int lane, float highwayWidth)
         {
             if (lane < 0 || lane >= Lanes.Count) throw new ArgumentOutOfRangeException(nameof(lane));
             if (float.IsNaN(highwayWidth) || float.IsInfinity(highwayWidth) || highwayWidth <= 0)
                 throw new ArgumentOutOfRangeException(nameof(highwayWidth));
-            return highwayWidth * ((_weightEdges[lane + 1] - _weightEdges[lane]) / TotalWeight);
+            return highwayWidth * (GetLaneWeight(lane) / TotalWeight);
         }
 
         public float GetLaneX(int lane, float highwayWidth = 1, bool lefty = false)

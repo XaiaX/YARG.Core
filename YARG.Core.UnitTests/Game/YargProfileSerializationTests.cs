@@ -97,6 +97,7 @@ public sealed class YargProfileSerializationTests
         Assert.That(older.AlwaysShowFretDots, Is.Null);
         Assert.That(older.FretDotSubdivision, Is.Null);
         Assert.That(older.DynamicFretWidths, Is.True);
+        Assert.That(older.FretActivityMode, Is.EqualTo(EliteFretActivityMode.Off));
         Assert.That(older.FretDotSizePercent, Is.EqualTo(100));
 
         var saved = Reload(new YargProfile

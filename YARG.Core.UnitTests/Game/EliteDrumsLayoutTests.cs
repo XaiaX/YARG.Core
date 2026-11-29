@@ -58,7 +58,7 @@ namespace YARG.Core.UnitTests.Game
             Assert.That(old.GrowHighway || old.FitGemsToFret, Is.False);
             var partial = JsonConvert.DeserializeObject<EliteDrumsLayoutPreset>(@"{""FretWeights"":[0.1, 3, 1.2]}")!;
             Assert.That(partial.ScaleGemHeightAndDepth, Is.False);
-            Assert.That(partial.FretWeights, Is.EqualTo(new[] {.5f, 2f, 1.2f, 1f, 1f, 1f, 1f, 1f, 1f, 1f}));
+            Assert.That(partial.FretWeights, Is.EqualTo(new[] {.25f, 2f, 1.2f, 1f, 1f, 1f, 1f, 1f, 1f, 1f}));
         }
 
         [Test]

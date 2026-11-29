@@ -41,6 +41,8 @@ namespace YARG.Core.Game
     {
         public const int CURRENT_SCHEMA_VERSION = 2;
         public const int SLOT_COUNT = 10;
+        public const float MIN_FRET_WEIGHT = .25f;
+        public const float MAX_FRET_WEIGHT = 2f;
         public static readonly Guid CompactId = new Guid("06871f46-49ea-41ee-a857-a7d0c3022141");
         public static readonly Guid FullId = new Guid("611d5dc0-e3c2-4fd6-8913-693ce1be0a84");
 
@@ -55,7 +57,7 @@ namespace YARG.Core.Game
             if ((uint)column >= SLOT_COUNT) throw new ArgumentOutOfRangeException(nameof(column));
             if (FretWeights == null || column >= FretWeights.Length) return 1f;
             float weight = FretWeights[column];
-            return float.IsNaN(weight) || float.IsInfinity(weight) ? 1f : Math.Clamp(weight, 0.5f, 2f);
+            return float.IsNaN(weight) || float.IsInfinity(weight) ? 1f : Math.Clamp(weight, MIN_FRET_WEIGHT, MAX_FRET_WEIGHT);
         }
 
         private float[] CopyFretWeights() => Enumerable.Range(0, SLOT_COUNT).Select(GetFretWeight).ToArray();

@@ -15,6 +15,7 @@ using YARG.Core.IO;
 namespace YARG.Core.Game
 {
     public enum EliteFretGradient { Interlocking, Vertical, Diagonal }
+    public enum EliteFretActivityMode { Off, FullyDynamic, HybridDynamic }
     public enum EliteRapidAlternation { None, Sixteenth, Eighth, Quarter, Auto }
 
     public partial class YargProfile
@@ -42,6 +43,14 @@ namespace YARG.Core.Game
         public bool IsBot;
 
         public bool DynamicFretWidths = true;
+        private EliteFretActivityMode _fretActivityMode;
+        public EliteFretActivityMode FretActivityMode
+        {
+            get => _fretActivityMode;
+            set => _fretActivityMode = value is EliteFretActivityMode.FullyDynamic or EliteFretActivityMode.HybridDynamic
+                ? value : EliteFretActivityMode.Off;
+        }
+
         public bool ExpandFretsForFlams;
         private EliteRapidAlternation? _rapidAlternationThreshold;
         public EliteRapidAlternation RapidAlternationThreshold
