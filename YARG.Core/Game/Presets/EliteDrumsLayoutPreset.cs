@@ -47,6 +47,7 @@ namespace YARG.Core.Game
         public int SchemaVersion = CURRENT_SCHEMA_VERSION;
         public bool GrowHighway;
         public bool FitGemsToFret;
+        public bool ScaleGemHeightAndDepth;
         public float[] FretWeights = Enumerable.Repeat(1f, SLOT_COUNT).ToArray();
 
         public float GetFretWeight(int column)
@@ -108,7 +109,8 @@ namespace YARG.Core.Game
             var copy = new EliteDrumsLayoutPreset(Name, DefaultPreset)
             {
                 Id = Id, Type = Type, Path = Path, SchemaVersion = SchemaVersion,
-                GrowHighway = GrowHighway, FitGemsToFret = FitGemsToFret, FretWeights = CopyFretWeights(),
+                GrowHighway = GrowHighway, FitGemsToFret = FitGemsToFret,
+                ScaleGemHeightAndDepth = ScaleGemHeightAndDepth, FretWeights = CopyFretWeights(),
                 Slots = Slots == null ? null! : Slots.Select(slot => slot?.Copy()!).ToArray(),
                 Merges = Merges == null ? null! : Merges.Select(merge => merge?.Copy()!).ToArray()
             };

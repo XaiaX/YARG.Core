@@ -15,6 +15,7 @@ using YARG.Core.IO;
 namespace YARG.Core.Game
 {
     public enum EliteFretGradient { Interlocking, Vertical, Diagonal }
+    public enum EliteRapidAlternation { None, Sixteenth, Eighth, Quarter, Auto }
 
     public partial class YargProfile
     {
@@ -42,16 +43,46 @@ namespace YARG.Core.Game
 
         public bool DynamicFretWidths = true;
         public bool ExpandFretsForFlams;
+        private EliteRapidAlternation? _rapidAlternationThreshold;
+        public EliteRapidAlternation RapidAlternationThreshold
+        {
+            get => _rapidAlternationThreshold ?? EliteRapidAlternation.None;
+            set => _rapidAlternationThreshold = value is >= EliteRapidAlternation.None and <= EliteRapidAlternation.Auto
+                ? value : EliteRapidAlternation.None;
+        }
+
+        [JsonProperty("ExpandFretsForRapidAlternation")]
+        private bool LegacyExpandFretsForRapidAlternation
+        {
+            set => _rapidAlternationThreshold ??= value ? EliteRapidAlternation.Eighth : EliteRapidAlternation.None;
+        }
         public bool AutomaticFretColors;
         public EliteFretGradient FretGradient;
         public bool? AlwaysShowFretDots = false;
         public bool? ColoredFretDots = false;
-        public bool? ColoredHeldFretDots = false;
+        public bool? MarkExpandingFrets = true;
         public int? FretDotSubdivision = 32;
 
         public bool DiamondFretDots;
         public int FretDotSizePercent = 100;
-        public bool MarkCollisionFrets = true;
+        private bool? _dynamicMarkerSize;
+        public bool DynamicMarkerSize
+        {
+            get => _dynamicMarkerSize ?? false;
+            set => _dynamicMarkerSize = value;
+        }
+        [JsonProperty("MarkCollisionFrets")]
+        private bool LegacyMarkCollisionFrets
+        {
+            set
+            {
+                MarkExpandingFrets ??= value;
+                _dynamicMarkerSize ??= !value;
+            }
+        }
+        private bool? _legacyHeldCenterDots;
+        [JsonProperty("ColoredHeldFretDots")]
+        private bool? LegacyHeldCenterDots { set => _legacyHeldCenterDots = value; }
         public float SmallFretDotPercent
         {
             get => _smallFretDotPercent ?? 50f;
@@ -1002,6 +1033,7 @@ namespace YARG.Core.Game
         [OnDeserialized]
         public void ValidateJsonDeserialization(StreamingContext context)
         {
+            MarkExpandingFrets ??= _legacyHeldCenterDots;
             if (_legacyFretDotStart.HasValue && !_smallFretDotPercent.HasValue)
             {
                 SmallFretDotPercent = Math.Clamp(FretDotSizePercent, 25, 200) *

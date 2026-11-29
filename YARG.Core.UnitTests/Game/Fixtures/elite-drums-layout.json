@@ -1,0 +1,19 @@
+{
+  "Name": "Example Full with Separate Kicks",
+  "Id": "30643a4a-a938-4a4a-81a5-c2d8944a771b",
+  "Type": "EliteDrumsLayoutPreset",
+  "SchemaVersion": 1,
+  "Slots": [
+    { "Kind": "Ordinary", "Drum": "snare", "Cymbal": null },
+    { "Kind": "HiHat", "Drum": null, "Cymbal": "hi-hat" },
+    { "Kind": "Ordinary", "Drum": null, "Cymbal": "left-crash" },
+    { "Kind": "Ordinary", "Drum": "tom1", "Cymbal": null },
+    { "Kind": "Ordinary", "Drum": "tom2", "Cymbal": null },
+    { "Kind": "Ordinary", "Drum": "tom3", "Cymbal": null },
+    { "Kind": "Ordinary", "Drum": null, "Cymbal": "ride" },
+    { "Kind": "Ordinary", "Drum": null, "Cymbal": "right-crash" },
+    { "Kind": "Kick1", "Drum": null, "Cymbal": null },
+    { "Kind": "Kick2", "Drum": null, "Cymbal": null }
+  ],
+  "Merges": []
+}

@@ -102,14 +102,27 @@ public sealed class YargProfileSerializationTests
         var saved = Reload(new YargProfile
         {
             DynamicFretWidths = false, AlwaysShowFretDots = true, ColoredFretDots = true,
-            ColoredHeldFretDots = false, FretDotSubdivision = 16, FretDotSizePercent = 150
+            MarkExpandingFrets = false, FretDotSubdivision = 16, FretDotSizePercent = 150
         });
         Assert.That(saved.DynamicFretWidths, Is.False);
         Assert.That(saved.AlwaysShowFretDots, Is.True);
         Assert.That(saved.ColoredFretDots, Is.True);
-        Assert.That(saved.ColoredHeldFretDots, Is.False);
+        Assert.That(saved.MarkExpandingFrets, Is.False);
         Assert.That(saved.FretDotSubdivision, Is.EqualTo(16));
         Assert.That(saved.FretDotSizePercent, Is.EqualTo(150));
+    }
+
+    [TestCase("{\"MarkCollisionFrets\":true}", true, false)]
+    [TestCase("{\"MarkCollisionFrets\":false}", false, true)]
+    [TestCase("{\"MarkCollisionFrets\":true,\"DynamicMarkerSize\":true}", true, true)]
+    [TestCase("{\"MarkExpandingFrets\":false,\"DynamicMarkerSize\":false,\"MarkCollisionFrets\":true}", false, false)]
+    [TestCase("{\"ColoredHeldFretDots\":true}", true, false)]
+    public void MarkerPlacementAndSizingMigrateIndependently(string json, bool centers, bool dynamicSize)
+    {
+        var saved = Newtonsoft.Json.Linq.JObject.FromObject(JsonConvert.DeserializeObject<YargProfile>(json)!);
+        Assert.That((bool?)saved["MarkExpandingFrets"], Is.EqualTo(centers));
+        Assert.That((bool?)saved["DynamicMarkerSize"], Is.EqualTo(dynamicSize));
+        Assert.That(saved.ContainsKey("MarkCollisionFrets"), Is.False);
     }
 
     [Test]
@@ -119,12 +132,25 @@ public sealed class YargProfileSerializationTests
             "{\"FretDotStartPercentOfFull\":50,\"FretDotSizePercent\":150}")!;
         Assert.That(profile.SmallFretDotPercent, Is.EqualTo(75f));
         profile.FretDotSizePercent = 200;
-        profile.MarkCollisionFrets = false;
+        profile.DynamicMarkerSize = true;
         var saved = JsonConvert.SerializeObject(profile);
         Assert.That(saved, Does.Not.Contain("FretDotStartPercentOfFull"));
         var restored = JsonConvert.DeserializeObject<YargProfile>(saved)!;
         Assert.That(restored.SmallFretDotPercent, Is.EqualTo(75f));
-        Assert.That(restored.MarkCollisionFrets, Is.False);
+        Assert.That(restored.DynamicMarkerSize, Is.True);
+    }
+
+    [TestCase("{}", 0)]
+    [TestCase("{\"ExpandFretsForRapidAlternation\":false}", 0)]
+    [TestCase("{\"ExpandFretsForRapidAlternation\":true}", 2)]
+    [TestCase("{\"ExpandFretsForRapidAlternation\":true,\"RapidAlternationThreshold\":4}", 4)]
+    [TestCase("{\"RapidAlternationThreshold\":0,\"ExpandFretsForRapidAlternation\":true}", 0)]
+    [TestCase("{\"RapidAlternationThreshold\":99}", 0)]
+    public void RapidAlternationThresholdMigratesSavedChoices(string json, int expected)
+    {
+        var saved = Newtonsoft.Json.Linq.JObject.FromObject(JsonConvert.DeserializeObject<YargProfile>(json)!);
+        Assert.That((int?)saved["RapidAlternationThreshold"], Is.EqualTo(expected));
+        Assert.That(saved.ContainsKey("ExpandFretsForRapidAlternation"), Is.False);
     }
 
     [TestCase("{}", 0)]

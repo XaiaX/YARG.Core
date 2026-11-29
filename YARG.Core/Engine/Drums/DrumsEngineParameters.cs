@@ -26,6 +26,14 @@ namespace YARG.Core.Engine.Drums
         public readonly bool HiHatClosureSuppression;
         public readonly bool LenientHiHatArticulation;
         public readonly bool AlternateGhostScoring;
+        public enum NativeLaneRules : byte
+        {
+            RequireOpener,
+            AllowLateEntry,
+            ProtectPlayableInterval
+        }
+
+        public readonly NativeLaneRules LaneRules;
         /// <summary>Physical seconds, before song-speed conversion.</summary>
         public readonly double HiHatClosureWindow;
 
@@ -63,7 +71,8 @@ namespace YARG.Core.Engine.Drums
             bool hiHatClosureSuppression = false, double hiHatClosureWindow = DEFAULT_HI_HAT_CLOSURE_WINDOW,
             byte classicArticulationRuleset = CURRENT_CLASSIC_ARTICULATIONS,
             byte eliteCymbalMergePolicy = EliteDrumsCymbalProjection.CURRENT_POLICY,
-            byte eliteHiHatSustains = 2, bool lenientHiHatArticulation = false, bool alternateGhostScoring = false)
+            byte eliteHiHatSustains = 2, bool lenientHiHatArticulation = false, bool alternateGhostScoring = false,
+            NativeLaneRules laneRules = NativeLaneRules.ProtectPlayableInterval)
             : base(hitWindow, maxMultiplier, 0, 0, starMultiplierThresholds, soloBonusStarMultiplierThresholds, enableLanes)
         {
             EliteHiHatSustains = eliteHiHatSustains;
@@ -77,6 +86,9 @@ namespace YARG.Core.Engine.Drums
             HiHatClosureSuppression = hiHatClosureSuppression;
             LenientHiHatArticulation = lenientHiHatArticulation;
             AlternateGhostScoring = alternateGhostScoring;
+            LaneRules = laneRules;
+            if (LaneRules > NativeLaneRules.ProtectPlayableInterval)
+                throw new ArgumentOutOfRangeException(nameof(laneRules));
             HiHatClosureWindow = hiHatClosureWindow;
             ClassicArticulationRuleset = classicArticulationRuleset;
             EliteCymbalMergePolicy = eliteCymbalMergePolicy;
@@ -133,6 +145,16 @@ namespace YARG.Core.Engine.Drums
                 LenientHiHatArticulation = stream.ReadBoolean();
                 AlternateGhostScoring = stream.ReadBoolean();
             }
+            if (version >= ReplayIO.PLAYABLE_LANE_PROTECTION_MIN)
+            {
+                LaneRules = (NativeLaneRules) stream.ReadByte();
+                if (LaneRules > NativeLaneRules.ProtectPlayableInterval)
+                    throw new InvalidDataException($"Unsupported Elite drum lane ruleset: {LaneRules}");
+            }
+            else if (version >= ReplayIO.LATE_DRUM_LANE_ENTRY_MIN && stream.ReadBoolean())
+            {
+                LaneRules = NativeLaneRules.AllowLateEntry;
+            }
         }
 
         public override void Serialize(BinaryWriter writer)
@@ -152,6 +174,7 @@ namespace YARG.Core.Engine.Drums
             writer.Write(EliteHiHatSustains);
             writer.Write(LenientHiHatArticulation);
             writer.Write(AlternateGhostScoring);
+            writer.Write((byte) LaneRules);
         }
 
         private void ValidateClassicArticulations()

@@ -152,7 +152,7 @@ public sealed class EliteCymbalMergeReplayTests
         using var memory = new MemoryStream();
         using var writer = new BinaryWriter(memory);
         parameters.Serialize(writer);
-        memory.SetLength(memory.Length - 4); // Remove the cymbal, sustain and experimental scoring policies.
+        memory.SetLength(memory.Length - 5); // Remove drum parameters added after v24.
         memory.Position = memory.Length;
         writer.Write(0x12345678);
         var bytes = memory.ToArray();

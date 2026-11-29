@@ -1,4 +1,5 @@
 // pattern: Imperative Shell
+using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using YARG.Core.Chart;
@@ -338,13 +339,27 @@ public sealed class EliteHiHatSustainTests
         Assert.That(engine.ActiveHiHatSustain, Is.Not.Null);
     }
 
-    internal static EliteDrumsEngine PedalRollEngine(bool closure, bool current = false)
+    [Test]
+    public void ClosedHatAndPedalPairAtAnOpenGemCannotOverhitAnUnenteredPedalRoll()
+    {
+        var openGem = Note(1.6);
+        var engine = PedalRollEngine(true, current: true, insideRoll: openGem);
+        Press(engine, 1.6, EliteDrumsAction.EliteStomp);
+        Press(engine, 1.61, EliteDrumsAction.EliteClosedHiHat);
+        engine.Update(1.9);
+        Assert.That(engine.EngineStats.Overhits, Is.Zero);
+        Assert.That(openGem.WasMissed, Is.True);
+    }
+
+    internal static EliteDrumsEngine PedalRollEngine(bool closure, bool current = false,
+        EliteDrumNote? insideRoll = null)
     {
         var first = Note(1.2, 1920, EliteDrumPad.HatPedal, pedal: EliteDrumsHatPedalType.Splash);
         var last = Note(2.5, 0, EliteDrumPad.HatPedal, pedal: EliteDrumsHatPedalType.Splash);
-        var notes = new[] { Note(1, 1920), first, last, Note(5, pad: EliteDrumPad.Snare) };
+        var notes = new List<EliteDrumNote> { Note(1, 1920), first, last, Note(5, pad: EliteDrumPad.Snare) };
+        if (insideRoll != null) notes.Insert(2, insideRoll);
         var chart = new InstrumentDifficulty<EliteDrumNote>(Instrument.EliteDrums, Difficulty.Expert,
-            notes.ToList(), new(), new());
+            notes, new(), new());
         chart.Phrases.Add(new Phrase(PhraseType.EliteDrums_HatPedalLane, 1, 2, 960, 1920));
         chart.SetEliteDrumNativeAuthoredLaneRecords(new[] {
             new EliteDrumNativeAuthoredLaneRecord(0, PhraseType.EliteDrums_HatPedalLane, 960, 2880,

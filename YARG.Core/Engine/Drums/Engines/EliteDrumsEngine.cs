@@ -88,7 +88,9 @@ namespace YARG.Core.Engine.Drums.Engines
                 {
                     double window = EngineParameters.HitWindow.CalculateHitWindow(GetAverageNoteDistance(note));
                     return (EngineParameters.HitWindow.GetFrontEnd(window), EngineParameters.HitWindow.GetBackEnd(window));
-                }, _cymbalPair != null && engineParameters.EliteCymbalMergePolicy >= EliteDrumsCymbalProjection.PHYSICAL_UNION_POLICY);
+                }, _cymbalPair != null && engineParameters.EliteCymbalMergePolicy >= EliteDrumsCymbalProjection.PHYSICAL_UNION_POLICY,
+                engineParameters.LaneRules != DrumsEngineParameters.NativeLaneRules.RequireOpener,
+                engineParameters.EnableLanes && engineParameters.LaneRules == DrumsEngineParameters.NativeLaneRules.ProtectPlayableInterval);
             EngineStats.OptionalPedalAccuracyEnabled = autoHiHatPedal;
             // Invisible pedal terminators are chart control events, not playable notes.
             var indexed = new HashSet<EliteDrumNote>();

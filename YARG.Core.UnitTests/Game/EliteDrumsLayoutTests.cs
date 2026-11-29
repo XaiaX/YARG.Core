@@ -12,16 +12,12 @@ namespace YARG.Core.UnitTests.Game
         [Test]
         public void LayoutSchema_DocumentedExampleImport()
         {
-            var directory = new System.IO.DirectoryInfo(TestContext.CurrentContext.TestDirectory);
-            string? path = null;
-            while (directory != null)
-            {
-                string candidate = System.IO.Path.Combine(directory.FullName, "docs", "examples", "elite-drums-layout.json");
-                if (System.IO.File.Exists(candidate)) { path = candidate; break; }
-                directory = directory.Parent;
-            }
-            Assert.That(path, Is.Not.Null, "The branch-local documented layout fixture must be available.");
-            var preset = JsonConvert.DeserializeObject<EliteDrumsLayoutPreset>(System.IO.File.ReadAllText(path!))!;
+            // Keep the fixture available in clean Core checkouts without branch-local documentation.
+            using var stream = typeof(EliteDrumsLayoutTests).Assembly.GetManifestResourceStream(
+                "YARG.Core.UnitTests.Game.Fixtures.elite-drums-layout.json");
+            Assert.That(stream, Is.Not.Null, "The documented layout fixture must be embedded in the test assembly.");
+            using var reader = new System.IO.StreamReader(stream!);
+            var preset = JsonConvert.DeserializeObject<EliteDrumsLayoutPreset>(reader.ReadToEnd())!;
             Assert.That(EliteDrumsLayoutValidator.Validate(preset).IsRuntimeSupported, Is.True);
             var resolved = EliteDrumsLayoutResolver.Resolve(preset);
             Assert.That(resolved.Lanes.Count, Is.EqualTo(10));
@@ -36,6 +32,7 @@ namespace YARG.Core.UnitTests.Game
             var preset = EliteDrumsLayoutPreset.Compact;
             preset.FretWeights[0] = preset.FretWeights[1] = preset.FretWeights[9] = 2f;
             preset.GrowHighway = preset.FitGemsToFret = true;
+            preset.ScaleGemHeightAndDepth = true;
             var restored = JsonConvert.DeserializeObject<EliteDrumsLayoutPreset>(JsonConvert.SerializeObject(preset))!;
             var copy = restored.Copy();
             var layout = EliteDrumsLayoutResolver.Resolve(copy);
@@ -43,6 +40,7 @@ namespace YARG.Core.UnitTests.Game
             Assert.That(restored.FretWeights[0], Is.EqualTo(2f));
             Assert.That(layout.TotalWeight, Is.EqualTo(7f));
             Assert.That(layout.GrowHighway && layout.FitGemsToFret, Is.True);
+            Assert.That(layout.ScaleGemHeightAndDepth, Is.True);
             Assert.That(layout.GetLaneWidth(0, 7f), Is.EqualTo(2f).Within(.00001f));
             Assert.That(layout.GetLaneX(0, 7f), Is.EqualTo(-2.5f).Within(.00001f));
             Assert.That(layout.GetLaneX(0, 7f, true), Is.EqualTo(2.5f).Within(.00001f));
@@ -59,6 +57,7 @@ namespace YARG.Core.UnitTests.Game
             Assert.That(old.FretWeights, Is.EqualTo(Enumerable.Repeat(1f, 10)));
             Assert.That(old.GrowHighway || old.FitGemsToFret, Is.False);
             var partial = JsonConvert.DeserializeObject<EliteDrumsLayoutPreset>(@"{""FretWeights"":[0.1, 3, 1.2]}")!;
+            Assert.That(partial.ScaleGemHeightAndDepth, Is.False);
             Assert.That(partial.FretWeights, Is.EqualTo(new[] {.5f, 2f, 1.2f, 1f, 1f, 1f, 1f, 1f, 1f, 1f}));
         }
 

@@ -43,22 +43,34 @@ namespace YARG.Core.Chart
         }
 
         public static OpenHatPulsePlan FromChart(IReadOnlyList<EliteDrumNote> notes, SyncTrack sync)
+            => FromOnsets(OpenHats(notes), sync);
+
+        private static IEnumerable<EliteDrumNote> OpenHats(IReadOnlyList<EliteDrumNote> notes)
         {
-            var hats = new List<(uint Tick, double Time, double QuarterSeconds)>();
             foreach (var chord in notes)
             {
                 foreach (var note in chord.AllNotes)
                 {
                     if (note.Pad != (int)EliteDrumNote.EliteDrumPad.HiHat || !note.IsOpen) continue;
-                    var tempo = sync.Tempos.LowerBoundElement(note.Tick);
-                    if (tempo != null && tempo.SecondsPerBeat > 0 && !double.IsInfinity(tempo.SecondsPerBeat))
-                        hats.Add((note.Tick, note.Time, tempo.SecondsPerBeat));
+                    yield return note;
                     break; // One sample per open-hat onset, including chord children.
                 }
             }
+        }
 
-            if (hats.Count == 0) return Preview;
-            var periods = hats.Select(hat => hat.QuarterSeconds).ToArray();
+        /// <summary>Choose a subdivision from the tempos at the supplied onsets, in chart order.</summary>
+        public static OpenHatPulsePlan FromOnsets(IEnumerable<EliteDrumNote> onsets, SyncTrack sync)
+        {
+            var samples = new List<(uint Tick, double Time, double QuarterSeconds)>();
+            foreach (var note in onsets)
+            {
+                if (samples.Count > 0 && samples[^1].Tick == note.Tick) continue;
+                var tempo = sync.Tempos.LowerBoundElement(note.Tick);
+                if (tempo != null && tempo.SecondsPerBeat > 0 && !double.IsInfinity(tempo.SecondsPerBeat))
+                    samples.Add((note.Tick, note.Time, tempo.SecondsPerBeat));
+            }
+            if (samples.Count == 0) return Preview;
+            var periods = samples.Select(sample => sample.QuarterSeconds).ToArray();
             Array.Sort(periods);
             double median = (periods[(periods.Length - 1) / 2] + periods[periods.Length / 2]) / 2;
             // Allow five percent tempo drift around the median. At a subdivision boundary,
@@ -70,19 +82,19 @@ namespace YARG.Core.Chart
             float current = plan._songRate, candidate = current;
             double firstTime = 0, previousTime = double.NegativeInfinity;
             uint firstTick = 0;
-            foreach (var hat in hats)
+            foreach (var sample in samples)
             {
                 // Prefer returning to the song division. Hold an existing division through small tempo drifts.
-                float desired = Fits(hat.QuarterSeconds / plan._songRate) ? plan._songRate
-                    : Fits(hat.QuarterSeconds / current) ? current : ChooseRate(hat.QuarterSeconds);
-                if (desired != candidate || hat.Time - previousTime > SECTION_SECONDS)
+                float desired = Fits(sample.QuarterSeconds / plan._songRate) ? plan._songRate
+                    : Fits(sample.QuarterSeconds / current) ? current : ChooseRate(sample.QuarterSeconds);
+                if (desired != candidate || sample.Time - previousTime > SECTION_SECONDS)
                 {
                     candidate = desired;
-                    firstTick = hat.Tick;
-                    firstTime = hat.Time;
+                    firstTick = sample.Tick;
+                    firstTime = sample.Time;
                 }
-                previousTime = hat.Time;
-                if (candidate == current || hat.Time - firstTime < SECTION_SECONDS) continue;
+                previousTime = sample.Time;
+                if (candidate == current || sample.Time - firstTime < SECTION_SECONDS) continue;
 
                 // Retrospectively start on the next beat shared by both subdivisions.
                 double grid = sync.Resolution / (double)Math.Min(1f, Math.Min(current, candidate));
@@ -99,6 +111,11 @@ namespace YARG.Core.Chart
         {
             if (mode == DrumOpenHatPulseCadence.Quarter) return 1f;
             if (mode == DrumOpenHatPulseCadence.Eighth) return 2f;
+            return AutoPulsesPerQuarter(tick);
+        }
+
+        public float AutoPulsesPerQuarter(uint tick)
+        {
             if (_changes.Count == 0) return _songRate;
             int index = _changes.LowerBound(tick, ((uint Tick, float Rate) entry, uint at) => entry.Tick.CompareTo(at), before: true);
             return index >= 0 ? _changes[index].Rate : _songRate;

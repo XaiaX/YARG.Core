@@ -134,6 +134,8 @@ namespace YARG.Core.Engine.Drums.Engines
                     HiHatArticulationDivisor(EliteDrumsAction.EliteClosedHiHat, flam.Note) > 1)) cymbal = true;
             if (stomp) return cymbal ? HiHatClosureDisposition.Both : HiHatClosureDisposition.Stomp;
             if (cymbal) return HiHatClosureDisposition.Cymbal;
+            if (_authoredLanes.ProtectsPlayableInterval((int)EliteDrumNote.EliteDrumPad.HatPedal, pedalTime))
+                return HiHatClosureDisposition.Forgiven;
             return open || WouldBreakHiHatSustain(pedalTime)
                 ? HiHatClosureDisposition.OpenHatPedalFault : HiHatClosureDisposition.Forgiven;
         }

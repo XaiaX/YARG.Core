@@ -32,12 +32,15 @@ namespace YARG.Core.Engine.Drums
         private readonly Dictionary<EliteDrumNote, List<Lane>> _members = new();
         private readonly List<Lane> _lanes = new();
         private readonly double _laneAutohitWindow;
+        private readonly bool _allowLateEntry;
+        private readonly Dictionary<int, EliteDrumsPlayableLaneSegment[]>? _protectedSegmentsByPad;
         private readonly double _laneProximityProtectionWindow;
         private EliteFillBarrierWindow? _barrier;
         private readonly AuthoredHandCadence _handCadence;
         public NativeEliteAuthoredLaneMap(InstrumentDifficulty<EliteDrumNote> chart, double laneAutohitWindow,
             double laneProximityProtectionWindow,
-            Func<EliteDrumNote, (double FrontEnd, double BackEnd)> ordinaryWindow, bool unionPhysicalTargets = false)
+            Func<EliteDrumNote, (double FrontEnd, double BackEnd)> ordinaryWindow, bool unionPhysicalTargets = false,
+            bool allowLateEntry = false, bool protectPlayableIntervals = false)
         {
             using var timing = TargetedPerformance.Measure(TargetedOperation.LaneMapBuild);
             if (double.IsNaN(laneAutohitWindow) || double.IsInfinity(laneAutohitWindow) || laneAutohitWindow < 0)
@@ -46,8 +49,14 @@ namespace YARG.Core.Engine.Drums
                 throw new ArgumentOutOfRangeException(nameof(laneProximityProtectionWindow));
             _laneProximityProtectionWindow = laneProximityProtectionWindow;
             _laneAutohitWindow = laneAutohitWindow;
+            _allowLateEntry = allowLateEntry;
             var segments = unionPhysicalTargets ? EliteDrumsPlayableLaneSegments.ResolvePhysical(chart) :
                 EliteDrumsPlayableLaneSegments.Resolve(chart);
+            if (protectPlayableIntervals)
+            {
+                _protectedSegmentsByPad = segments.GroupBy(segment => segment.Pad)
+                    .ToDictionary(group => group.Key, group => group.OrderBy(segment => segment.StartTime).ToArray());
+            }
             // Current playback joins authored records connected by overlapping physical
             // intervals. Archived policy keeps each authored phrase's independent entrance.
             var records = segments.SelectMany(segment => segment.AuthoredRecords).Distinct().ToArray();
@@ -105,9 +114,11 @@ namespace YARG.Core.Engine.Drums
             if (!_members.TryGetValue(note, out var lanes)) return;
             foreach (var lane in lanes)
             {
-                // Only the first authored member enters a lane. A strike on an
-                // overlapping later member cannot bootstrap another phrase.
-                if (!lane.Entered && ReferenceEquals(lane.Members[0], note))
+                // Once the opener has missed, a physical hit on a later member can
+                // recover its own roll. A shared member cannot enter two rolls this way.
+                var opener = lane.Members[0];
+                if (!lane.Entered && (ReferenceEquals(opener, note) ||
+                    (_allowLateEntry && opener.WasMissed && lanes.Count == 1)))
                 {
                     lane.Entered = true;
                     lane.EntryTime = time;
@@ -147,7 +158,20 @@ namespace YARG.Core.Engine.Drums
                     protectedStrike = true;
                 }
             }
-            return protectedStrike;
+            return protectedStrike || ProtectsPlayableInterval(pad, time);
+        }
+
+        // Physical lane bounds protect extra strikes independently of entrance and scoring cadence.
+        public bool ProtectsPlayableInterval(int pad, double time)
+        {
+            if (_protectedSegmentsByPad == null || !_protectedSegmentsByPad.TryGetValue(pad, out var segments))
+                return false;
+            foreach (var segment in segments)
+            {
+                if (time < segment.StartTime) break;
+                if (time <= segment.EndTime) return true;
+            }
+            return false;
         }
 
         public void Miss(EliteDrumNote note)

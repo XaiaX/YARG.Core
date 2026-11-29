@@ -37,6 +37,7 @@ namespace YARG.Core.Game
         public EliteDrumsLayoutKickMode KickMode { get; }
         public bool GrowHighway { get; }
         public bool FitGemsToFret { get; }
+        public bool ScaleGemHeightAndDepth { get; }
         public float TotalWeight { get; }
         public bool HasUnequalFretWidths { get; }
         private readonly float[] _weightEdges;
@@ -46,6 +47,7 @@ namespace YARG.Core.Game
             Lanes = lanes.AsReadOnly();
             GrowHighway = preset.GrowHighway;
             FitGemsToFret = preset.FitGemsToFret;
+            ScaleGemHeightAndDepth = preset.ScaleGemHeightAndDepth;
             _weightEdges = new float[lanes.Count + 1];
             for (int i = 0; i < lanes.Count; i++)
             {

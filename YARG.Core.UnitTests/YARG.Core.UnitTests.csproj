@@ -30,6 +30,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\YARG.Core\YARG.Core.csproj" />
+    <EmbeddedResource Include="Game/Fixtures/elite-drums-layout.json"
+                      LogicalName="YARG.Core.UnitTests.Game.Fixtures.elite-drums-layout.json" />
   </ItemGroup>
 
 </Project>

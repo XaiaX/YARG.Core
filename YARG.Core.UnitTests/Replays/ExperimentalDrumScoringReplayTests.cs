@@ -46,6 +46,7 @@ public sealed class ExperimentalDrumScoringReplayTests
         var replay = NativeEliteReplayFixture.RoundTrip(NativeEliteReplayFixture.Data(
             NativeEliteReplayFixture.Profile(Instrument.EliteDrums), parameters, live, inputs));
         var restored = (DrumsEngineParameters) replay.Frames[0].EngineParameters;
+        Assert.That(restored.LaneRules, Is.EqualTo(DrumsEngineParameters.NativeLaneRules.ProtectPlayableInterval));
         Assert.That(restored.LenientHiHatArticulation, Is.True);
         Assert.That(restored.AlternateGhostScoring, Is.True);
         Assert.That(live.MisarticulatedHiHats, Is.EqualTo(1));
@@ -62,12 +63,20 @@ public sealed class ExperimentalDrumScoringReplayTests
     [TestCase(26)]
     [TestCase(27)]
     [TestCase(28)]
+    [TestCase(29)]
+    [TestCase(30)]
     public void DrumStatsKeepPayloadBoundariesAcrossReplayVersions(int version)
     {
         using var memory = new MemoryStream();
         using var writer = new BinaryWriter(memory);
         Parameters().Serialize(writer);
-        if (version == 26) memory.Position = memory.Length - 2;
+        if (version == 29)
+        {
+            memory.Position--;
+            writer.Write(true);
+        }
+        if (version < 29) memory.Position -= sizeof(bool);
+        if (version < 27) memory.Position -= 2 * sizeof(bool);
         new DrumsStats
         {
             MisarticulatedHiHats = 3, HiHatSustainBreaks = 1,
@@ -82,6 +91,13 @@ public sealed class ExperimentalDrumScoringReplayTests
         var stream = new FixedArrayStream(bytes);
         var restored = new DrumsEngineParameters(ref stream, version);
         var stats = new DrumsStats(ref stream, version);
+        var expectedRules = version switch
+        {
+            29 => DrumsEngineParameters.NativeLaneRules.AllowLateEntry,
+            30 => DrumsEngineParameters.NativeLaneRules.ProtectPlayableInterval,
+            _ => DrumsEngineParameters.NativeLaneRules.RequireOpener
+        };
+        Assert.That(restored.LaneRules, Is.EqualTo(expectedRules));
         Assert.That(restored.LenientHiHatArticulation, Is.EqualTo(version >= 27));
         Assert.That(restored.AlternateGhostScoring, Is.EqualTo(version >= 27));
         Assert.That(stats.MisarticulatedHiHats, Is.EqualTo(version >= 27 ? 3 : 0));

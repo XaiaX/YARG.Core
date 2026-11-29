@@ -49,7 +49,7 @@ namespace YARG.Core.Game
         private void PrepareProfileSettingsDeserialization(StreamingContext context)
         {
             _flamLayout = null;
-            AlwaysShowFretDots = ColoredFretDots = ColoredHeldFretDots = null;
+            AlwaysShowFretDots = ColoredFretDots = MarkExpandingFrets = null;
             FretDotSubdivision = null;
         }
 

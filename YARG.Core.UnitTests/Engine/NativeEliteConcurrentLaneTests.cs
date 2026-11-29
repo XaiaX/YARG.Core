@@ -110,6 +110,25 @@ public sealed class NativeEliteConcurrentLaneTests
         Assert.That(AllMembers(chart).Where(n => n.Pad != (int) EliteDrumPad.Snare).All(n => n.WasHit), Is.True, Outcomes(chart));
     }
 
+    [TestCase(EliteDrumPad.LeftCrash, EliteDrumsAction.EliteLeftCrash)]
+    [TestCase(EliteDrumPad.Kick, EliteDrumsAction.Kick)]
+    public void UnmatchedStrikeInsideItsLaneIsSafeEvenWhenNoMemberWasHit(EliteDrumPad pad, EliteDrumsAction action)
+    {
+        var chart = Load(moon =>
+        {
+            AuthorLane(moon, pad, 2, 3, 4);
+            moon.Insert(new MoonNote(TICKS(12), (int) EliteDrumPad.Snare));
+        });
+        var engine = Create(chart);
+        var overhits = new List<double>();
+        engine.OnOverhit += () => overhits.Add(engine.CurrentTime);
+        Play(engine, (1.25, action), (1.26, EliteDrumsAction.EliteTom2), (2.25, action));
+
+        Assert.That(overhits, Is.EqualTo(new[] { 1.26, 2.25 }));
+        Assert.That(Members(chart, pad).All(note => note.WasMissed), Is.True,
+            "Striking between members must not enter the lane or award any missed gems.");
+    }
+
     [TestCase(.9, EliteDrumsAction.EliteLeftCrash, 0)]
     [TestCase(2.4, EliteDrumsAction.EliteLeftCrash, 0)]
     [TestCase(3.0, EliteDrumsAction.EliteLeftCrash, 1)]
@@ -363,10 +382,11 @@ public sealed class NativeEliteConcurrentLaneTests
         {
             Assert.That(kicks.Where(note => note.IsDoubleKick == strikeTwoX).All(note => note.WasHit), Is.True);
             Assert.That(engine.EngineStats.TotalNotes, Is.EqualTo(kicks.Length));
-            int expectedHits = strikeTwoX ? kicks.Count(note => note.IsDoubleKick) : kicks.Length;
+            Assert.That(kicks[0].WasMissed, Is.EqualTo(strikeTwoX));
+            int expectedHits = strikeTwoX ? kicks.Length - 1 : kicks.Length;
             Assert.That(engine.EngineStats.NotesHit, Is.EqualTo(expectedHits));
             Assert.That(kicks.Count(note => note.WasMissed), Is.EqualTo(kicks.Length - expectedHits),
-                "Entered kick lanes sustain nearby 2x notes; skipping the entry cannot start continuation.");
+                "The first physical kick enters the roll. The missed opener stays missed.");
             Assert.That(engine.EngineStats.Overhits, Is.Zero);
         });
     }

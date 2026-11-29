@@ -66,6 +66,33 @@ public sealed class NativeEliteAuthoredLaneTests
         });
     }
 
+    [TestCase(EliteDrumNote.EliteDrumPad.LeftCrash, EliteDrumsAction.EliteLeftCrash, PhraseType.EliteDrums_LeftCrashLane)]
+    [TestCase(EliteDrumNote.EliteDrumPad.Kick, EliteDrumsAction.Kick, PhraseType.EliteDrums_KickLane)]
+    public void PhysicalHitAfterMissedOpenerRecoversOnlyThePlayedLane(
+        EliteDrumNote.EliteDrumPad pad, EliteDrumsAction action, PhraseType phrase)
+    {
+        var opener = Member(pad, 1, 0);
+        var recovery = Member(pad, 1.3, 1);
+        var last = Member(pad, 1.65, 2);
+        var chart = new InstrumentDifficulty<EliteDrumNote>(Instrument.EliteDrums, Difficulty.Expert,
+            new([opener.note, recovery.note, last.note]), new(), new());
+        chart.SetEliteDrumNativeAuthoredLaneRecords([
+            new EliteDrumNativeAuthoredLaneRecord(0, phrase, 960, 1600,
+                [opener.source, recovery.source, last.source])
+        ]);
+        var engine = Engine(chart);
+        engine.Update(1.2);
+        Strike(engine, 1.3, action);
+        Strike(engine, 1.4, action);
+        Assert.That(opener.note.WasMissed, Is.True);
+        Assert.That(recovery.note.WasHit, Is.True);
+        Assert.That(engine.EngineStats.Overhits, Is.Zero, "The recovered roll protects additional on-pad strikes.");
+        Strike(engine, 1.41, EliteDrumsAction.EliteTom2);
+        Assert.That(engine.EngineStats.Overhits, Is.EqualTo(1));
+        engine.Update(2);
+        Assert.That(last.note.WasMissed, Is.True, "Abandoning the roll must still miss.");
+    }
+
     [Test]
     public void EntryContinuationAndExpiration()
     {
