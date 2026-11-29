@@ -75,6 +75,34 @@ public sealed class YargProfileSerializationTests
         Assert.That(restored.UseVolumeCymbals, Is.True);
     }
 
+    [TestCase(0f, 0f)]
+    [TestCase(1.25f, 1.25f)]
+    [TestCase(0.5f, 1f)]
+    [TestCase(9f, 3f)]
+    [TestCase(float.NaN, 0f)]
+    public void ActivityFretWidthLimitRoundTrips(float requested, float expected)
+    {
+        var profile = JsonConvert.DeserializeObject<YargProfile>("{}")!;
+        Assert.That(profile.MaxDynamicFretScale, Is.Zero);
+        profile.MaxDynamicFretScale = requested;
+        var saved = JsonConvert.DeserializeObject<YargProfile>(JsonConvert.SerializeObject(profile))!;
+        Assert.That(saved.MaxDynamicFretScale, Is.EqualTo(expected));
+    }
+
+    [TestCase(0.05f, 0.05f)]
+    [TestCase(0.17f, 0.17f)]
+    [TestCase(0f, 0.05f)]
+    [TestCase(2f, 0.25f)]
+    [TestCase(float.NaN, 0.25f)]
+    public void InactiveFretWeightRoundTrips(float requested, float expected)
+    {
+        var profile = JsonConvert.DeserializeObject<YargProfile>("{}")!;
+        Assert.That(profile.InactiveFretWeight, Is.EqualTo(.25f));
+        profile.InactiveFretWeight = requested;
+        var saved = JsonConvert.DeserializeObject<YargProfile>(JsonConvert.SerializeObject(profile))!;
+        Assert.That(saved.InactiveFretWeight, Is.EqualTo(expected));
+    }
+
     [TestCase(EliteFretGradient.Interlocking)]
     [TestCase(EliteFretGradient.Vertical)]
     [TestCase(EliteFretGradient.Diagonal)]

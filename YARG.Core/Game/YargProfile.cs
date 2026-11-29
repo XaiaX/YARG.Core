@@ -51,6 +51,27 @@ namespace YARG.Core.Game
                 ? value : EliteFretActivityMode.Off;
         }
 
+        public const float MIN_ACTIVITY_FRET_SCALE = 1f;
+        public const float MAX_ACTIVITY_FRET_SCALE = 3f;
+        private float _maxDynamicFretScale;
+        // Zero preserves the unrestricted widths of existing profiles.
+        public float MaxDynamicFretScale
+        {
+            get => _maxDynamicFretScale;
+            set => _maxDynamicFretScale = value > 0 && !float.IsInfinity(value)
+                ? Math.Clamp(value, MIN_ACTIVITY_FRET_SCALE, MAX_ACTIVITY_FRET_SCALE) : 0f;
+        }
+
+        public const float MIN_INACTIVE_FRET_WEIGHT = .05f;
+        public const float DEFAULT_INACTIVE_FRET_WEIGHT = EliteDrumsLayoutPreset.MIN_FRET_WEIGHT;
+        private float _inactiveFretWeight = DEFAULT_INACTIVE_FRET_WEIGHT;
+        public float InactiveFretWeight
+        {
+            get => _inactiveFretWeight;
+            set => _inactiveFretWeight = float.IsNaN(value) || float.IsInfinity(value)
+                ? DEFAULT_INACTIVE_FRET_WEIGHT : Math.Clamp(value, MIN_INACTIVE_FRET_WEIGHT, DEFAULT_INACTIVE_FRET_WEIGHT);
+        }
+
         public bool ExpandFretsForFlams;
         private EliteRapidAlternation? _rapidAlternationThreshold;
         public EliteRapidAlternation RapidAlternationThreshold
