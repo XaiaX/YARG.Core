@@ -33,10 +33,11 @@ public class EliteDrumsBeginnerTests
     {
         foreach (var action in Enum.GetValues<EliteDrumsAction>())
         {
-            if (action == EliteDrumsAction.EliteHiHatPosition) continue;
+            if (action == EliteDrumsAction.EliteHiHatPedalState) continue;
             var note = Note();
             var engine = Engine(Chart(note));
-            var input = action is EliteDrumsAction.EliteStomp or EliteDrumsAction.EliteSplash
+            var input = action is EliteDrumsAction.EliteStomp or EliteDrumsAction.EliteSplash or
+                EliteDrumsAction.EliteHiHatPosition or EliteDrumsAction.EliteHiHatPedalHit
                 ? GameInput.Create(1, action, true) : GameInput.Create(1, action, 0.8f);
             engine.QueueInput(ref input);
             engine.Update(1);
@@ -54,7 +55,11 @@ public class EliteDrumsBeginnerTests
             GameInput.Create(1, EliteDrumsAction.EliteSnare, float.NaN),
             GameInput.Create(1, EliteDrumsAction.EliteSnare, float.PositiveInfinity),
             GameInput.Create(1, EliteDrumsAction.EliteSnare, -1f),
-            GameInput.Create(1, EliteDrumsAction.EliteHiHatPosition, true),
+            GameInput.Create(1, EliteDrumsAction.EliteHiHatPosition, false),
+            GameInput.Create(1, EliteDrumsAction.EliteHiHatPedalHit, false),
+            GameInput.Create(1, EliteDrumsAction.EliteHiHatPedalHit, .8f),
+            GameInput.Create(1, EliteDrumsAction.EliteHiHatPedalState, true),
+            GameInput.Create(1, EliteDrumsAction.EliteHiHatPedalState, false),
             new GameInput(1, 99, 1f), GameInput.Create(1, MenuAction.Start, true)];
         foreach (var inputValue in inputs)
         {

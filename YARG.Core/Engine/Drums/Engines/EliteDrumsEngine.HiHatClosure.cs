@@ -31,36 +31,48 @@ namespace YARG.Core.Engine.Drums.Engines
             _ignoredClosureInput = null;
         }
 
-        private static bool IsClosureInput(GameInput input)
+        private static bool IsClosureInput(GameInput input, bool pedalClosed)
         {
-            var action = input.GetAction<EliteDrumsAction>();
-            if (action == EliteDrumsAction.EliteHiHatPosition) return input.Integer == 1;
+            var action = ResolveHiHatAction(input.GetAction<EliteDrumsAction>(), pedalClosed);
+            if (action is EliteDrumsAction.EliteHiHatPosition or EliteDrumsAction.EliteHiHatPedalHit)
+                return input.Integer == 1;
             if (action is not (EliteDrumsAction.EliteStomp or EliteDrumsAction.EliteClosedHiHat)) return false;
             if (action == EliteDrumsAction.EliteStomp && input.Integer == 1) return true;
             return input.Integer != 1 && input.Axis > 0 && !float.IsNaN(input.Axis) && !float.IsInfinity(input.Axis);
         }
 
-        private static bool IsPedalClosure(GameInput input) => IsClosureInput(input) &&
-            input.GetAction<EliteDrumsAction>() != EliteDrumsAction.EliteClosedHiHat;
+        private static bool IsPedalClosure(GameInput input, bool pedalClosed) => IsClosureInput(input, pedalClosed) &&
+            ResolveHiHatAction(input.GetAction<EliteDrumsAction>(), pedalClosed) != EliteDrumsAction.EliteClosedHiHat;
+
+        private static int PedalClosureSource(EliteDrumsAction action) => action switch
+        {
+            EliteDrumsAction.EliteStomp => 1,
+            EliteDrumsAction.EliteHiHatPosition => 2,
+            EliteDrumsAction.EliteHiHatPedalHit => 4,
+            _ => 0
+        };
 
         private bool ReserveDuplicatePedal(GameInput pedal, long pedalSequence, long currentSequence,
             double availableUntil)
         {
-            var otherSource = pedal.GetAction<EliteDrumsAction>() == EliteDrumsAction.EliteStomp
-                ? EliteDrumsAction.EliteHiHatPosition : EliteDrumsAction.EliteStomp;
+            int sources = PedalClosureSource(pedal.GetAction<EliteDrumsAction>());
+            int allowedSources = EngineParameters.StompSatisfiesSplash ? 7 : 3;
+            bool reserved = false;
             long sequence = currentSequence;
             foreach (var candidate in InputQueue)
             {
                 sequence++;
                 if (candidate.Time > availableUntil) break;
-                if (sequence <= pedalSequence || candidate.GetAction<EliteDrumsAction>() != otherSource ||
-                    !IsClosureInput(candidate) || _closureCompanions.ContainsKey(sequence))
+                int source = PedalClosureSource(candidate.GetAction<EliteDrumsAction>());
+                if (sequence <= pedalSequence || (source & allowedSources) == 0 || (source & sources) != 0 ||
+                    !IsClosureInput(candidate, _hiHatPedalClosed) || _closureCompanions.ContainsKey(sequence))
                     continue;
 
                 _closureCompanions.Add(sequence, ClosureDecision.Duplicate);
-                return true;
+                sources |= source;
+                reserved = true;
             }
-            return false;
+            return reserved;
         }
 
         private ClosureDecision ResolveHiHatClosure(GameInput input)
@@ -68,20 +80,28 @@ namespace YARG.Core.Engine.Drums.Engines
             if (!EngineParameters.HiHatClosureSuppression || IsBot) return ClosureDecision.Normal;
             long sequence = _closureInputSequence++;
             _closureCompanions.Remove(sequence, out var reserved);
-            if (reserved == ClosureDecision.Duplicate || !IsClosureInput(input)) return reserved;
+            if (reserved == ClosureDecision.Duplicate || !IsClosureInput(input, _hiHatPedalClosed)) return reserved;
 
             double availableUntil = input.Time + InputProcessingDelay;
-            bool firstIsPedal = IsPedalClosure(input);
+            bool firstIsPedal = IsPedalClosure(input, _hiHatPedalClosed);
             if (firstIsPedal && !_pedalsWithDuplicate.Remove(sequence))
                 ReserveDuplicatePedal(input, sequence, sequence, availableUntil);
             if (reserved != ClosureDecision.Normal) return reserved;
 
             long companionSequence = sequence;
+            bool pedalClosed = _hiHatPedalClosed;
             foreach (var companion in InputQueue)
             {
                 companionSequence++;
                 if (companion.Time > availableUntil) break;
-                if (!IsClosureInput(companion) || IsPedalClosure(companion) == firstIsPedal) continue;
+                // Classify a future generic strike using state at its own timestamp,
+                // including pedal transitions queued between the current input and it.
+                if (companion.GetAction<EliteDrumsAction>() == EliteDrumsAction.EliteHiHatPedalState)
+                    pedalClosed = companion.Integer == 1;
+                else if (companion.GetAction<EliteDrumsAction>() == EliteDrumsAction.EliteHiHatPedalHit &&
+                    companion.Integer == 1)
+                    pedalClosed = true;
+                if (!IsClosureInput(companion, pedalClosed) || IsPedalClosure(companion, pedalClosed) == firstIsPedal) continue;
                 bool alreadyReserved = _closureCompanions.TryGetValue(companionSequence, out var decision);
                 if (decision == ClosureDecision.Duplicate) continue;
                 // A second strike must skip the redundant pedal source even if the first
@@ -119,7 +139,8 @@ namespace YARG.Core.Engine.Drums.Engines
                 foreach (var note in Notes[i].AllNotes)
                 {
                     if (note.WasHit || note.WasMissed || note.IsInvisibleTerminator) continue;
-                    if (note.Pad == (int)EliteDrumNote.EliteDrumPad.HatPedal && note.IsStomp &&
+                    if (note.Pad == (int)EliteDrumNote.EliteDrumPad.HatPedal &&
+                        Matches(EliteDrumsAction.EliteStomp, note) &&
                         IsNoteInWindow(note, out _, pedalTime)) stomp = true;
                     if (!IsNoteInWindow(note, out _, closedTime)) continue;
                     if (Matches(EliteDrumsAction.EliteClosedHiHat, note) ||

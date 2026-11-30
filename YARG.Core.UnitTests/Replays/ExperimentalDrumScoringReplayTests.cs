@@ -65,11 +65,13 @@ public sealed class ExperimentalDrumScoringReplayTests
     [TestCase(28)]
     [TestCase(29)]
     [TestCase(30)]
+    [TestCase(31)]
     public void DrumStatsKeepPayloadBoundariesAcrossReplayVersions(int version)
     {
         using var memory = new MemoryStream();
         using var writer = new BinaryWriter(memory);
         Parameters().Serialize(writer);
+        if (version < 31) memory.Position -= sizeof(bool);
         if (version == 29)
         {
             memory.Position--;
@@ -94,10 +96,11 @@ public sealed class ExperimentalDrumScoringReplayTests
         var expectedRules = version switch
         {
             29 => DrumsEngineParameters.NativeLaneRules.AllowLateEntry,
-            30 => DrumsEngineParameters.NativeLaneRules.ProtectPlayableInterval,
+            >= 30 => DrumsEngineParameters.NativeLaneRules.ProtectPlayableInterval,
             _ => DrumsEngineParameters.NativeLaneRules.RequireOpener
         };
         Assert.That(restored.LaneRules, Is.EqualTo(expectedRules));
+        Assert.That(restored.StompSatisfiesSplash, Is.EqualTo(version >= 31));
         Assert.That(restored.LenientHiHatArticulation, Is.EqualTo(version >= 27));
         Assert.That(restored.AlternateGhostScoring, Is.EqualTo(version >= 27));
         Assert.That(stats.MisarticulatedHiHats, Is.EqualTo(version >= 27 ? 3 : 0));

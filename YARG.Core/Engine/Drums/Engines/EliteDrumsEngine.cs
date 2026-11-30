@@ -74,6 +74,7 @@ namespace YARG.Core.Engine.Drums.Engines
         private int _firstRollCandidate;
         private EliteDrumsAction? _action;
         private float? _velocity;
+        private bool _hiHatPedalClosed;
 
         public EliteDrumsEngine(InstrumentDifficulty<EliteDrumNote> chart, SyncTrack syncTrack,
             DrumsEngineParameters engineParameters, bool isBot, bool isMidiDrumsInput,
@@ -151,6 +152,7 @@ namespace YARG.Core.Engine.Drums.Engines
         {
             _action = null;
             _velocity = null;
+            _hiHatPedalClosed = false;
             _processingPhysicalInput = false;
             _faultInInputGroup = false;
             _resolvingAuthoredContinuation = false;
@@ -373,11 +375,26 @@ namespace YARG.Core.Engine.Drums.Engines
             ResolveAuthoredCadenceBefore(input.Time);
             _processingPhysicalInput = true;
             var action = EliteDrumsCymbalProjection.NormalizeAction(input.GetAction<EliteDrumsAction>(), _cymbalPair);
+            if (action == EliteDrumsAction.EliteHiHatPedalHit && input.Integer == 1)
+                _hiHatPedalClosed = true;
             _closureDecision = ResolveHiHatClosure(input);
             if (_closureDecision == ClosureDecision.Duplicate) return;
-            if (action == EliteDrumsAction.EliteHiHatPosition)
+            if (action == EliteDrumsAction.EliteHiHatPedalState)
             {
-                if (!EngineParameters.HiHatClosureSuppression || input.Integer != 1) return;
+                _hiHatPedalClosed = input.Integer == 1;
+                return;
+            }
+            action = ResolveHiHatAction(action, _hiHatPedalClosed);
+            if (action == EliteDrumsAction.EliteHiHatPedalHit)
+            {
+                if (input.Integer != 1) return;
+                action = EliteDrumsAction.EliteStomp;
+                input = GameInput.Create(input.Time, action, true);
+            }
+            else if (action == EliteDrumsAction.EliteHiHatPosition)
+            {
+                if ((!EngineParameters.StompSatisfiesSplash && !EngineParameters.HiHatClosureSuppression) ||
+                    input.Integer != 1) return;
                 action = EliteDrumsAction.EliteStomp;
                 input = GameInput.Create(input.Time, action, true);
             }
@@ -403,6 +420,11 @@ namespace YARG.Core.Engine.Drums.Engines
                 _velocity = buttonPress ? 1f : input.Axis;
             }
         }
+
+        private static EliteDrumsAction ResolveHiHatAction(EliteDrumsAction action, bool pedalClosed) =>
+            action == EliteDrumsAction.EliteHiHat
+                ? pedalClosed ? EliteDrumsAction.EliteClosedHiHat : EliteDrumsAction.EliteOpenHiHat
+                : action;
 
         protected override void UpdateHitLogic(double time)
         {
@@ -597,7 +619,7 @@ namespace YARG.Core.Engine.Drums.Engines
             action is >= EliteDrumsAction.Kick and <= EliteDrumsAction.WildcardPad or
                 >= EliteDrumsAction.FourLaneRedDrum and <= EliteDrumsAction.FiveLaneOrangeCymbal;
 
-        private static bool Matches(EliteDrumsAction action, EliteDrumNote note)
+        private bool Matches(EliteDrumsAction action, EliteDrumNote note)
         {
             return (EliteDrumNote.EliteDrumPad) note.Pad switch
             {
@@ -606,7 +628,8 @@ namespace YARG.Core.Engine.Drums.Engines
                 EliteDrumNote.EliteDrumPad.HatPedal => note.HatPedalType switch
                 {
                     EliteDrumNote.EliteDrumsHatPedalType.Stomp => action == EliteDrumsAction.EliteStomp,
-                    EliteDrumNote.EliteDrumsHatPedalType.Splash => action == EliteDrumsAction.EliteSplash,
+                    EliteDrumNote.EliteDrumsHatPedalType.Splash => action == EliteDrumsAction.EliteSplash ||
+                        EngineParameters.StompSatisfiesSplash && action == EliteDrumsAction.EliteStomp,
                     _ => false
                 },
                 EliteDrumNote.EliteDrumPad.Snare => action == EliteDrumsAction.EliteSnare,

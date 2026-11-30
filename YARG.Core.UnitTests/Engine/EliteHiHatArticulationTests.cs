@@ -15,7 +15,7 @@ namespace YARG.Core.UnitTests.Engine;
 public sealed class EliteHiHatArticulationTests
 {
     private static EliteDrumsEngine Create(EliteDrumNote target, bool enabled = true,
-        byte sustainRuleset = 0, bool closure = false, EliteDrumNote? next = null)
+        byte sustainRuleset = 0, bool closure = false, EliteDrumNote? next = null, bool stompSatisfiesSplash = true)
     {
         var notes = new[]
         {
@@ -35,7 +35,8 @@ public sealed class EliteHiHatArticulationTests
         float[] thresholds = { 1, 2, 3, 4, 5, 6 };
         var parameters = new DrumsEngineParameters(window, 4, thresholds, thresholds,
             DrumsEngineParameters.DrumMode.Elite, false, true, hiHatClosureSuppression: closure,
-            eliteHiHatSustains: sustainRuleset, lenientHiHatArticulation: enabled);
+            eliteHiHatSustains: sustainRuleset, lenientHiHatArticulation: enabled,
+            stompSatisfiesSplash: stompSatisfiesSplash);
         var engine = new EliteDrumsEngine(chart, sync, parameters, false, true);
         Queue(engine, .5, EliteSnare);
         engine.Update(.6);
@@ -144,22 +145,23 @@ public sealed class EliteHiHatArticulationTests
         });
     }
 
-    [Test]
-    public void WrongFootGestureCannotHitChartedPedal()
+    [TestCase(false)]
+    [TestCase(true)]
+    public void StompUsesRecordedSplashPolicyIndependentlyOfHandMisarticulation(bool allowStomp)
     {
         var note = EliteHiHatSustainTests.Note(1);
         var pedal = EliteHiHatSustainTests.Note(1, pad: EliteDrumPad.HatPedal,
             pedal: EliteDrumsHatPedalType.Splash);
         note.AddChildNote(pedal);
-        var engine = Create(note);
+        var engine = Create(note, stompSatisfiesSplash: allowStomp);
         Queue(engine, 1, EliteClosedHiHat);
         Queue(engine, 1, EliteStomp);
         engine.Update(1);
-        Assert.That(pedal.WasHit, Is.False);
-        Assert.That(engine.EngineStats.Combo, Is.EqualTo(1));
+        Assert.That(pedal.WasHit, Is.EqualTo(allowStomp));
+        Assert.That(engine.EngineStats.Combo, Is.EqualTo(allowStomp ? 2 : 1));
         engine.Update(1.15);
-        Assert.That(pedal.WasMissed, Is.True);
-        Assert.That(engine.EngineStats.Combo, Is.Zero);
+        Assert.That(pedal.WasMissed, Is.EqualTo(!allowStomp));
+        Assert.That(engine.EngineStats.Combo, Is.EqualTo(allowStomp ? 2 : 0));
         Assert.That(engine.EngineStats.MisarticulatedHiHats, Is.EqualTo(1));
     }
 

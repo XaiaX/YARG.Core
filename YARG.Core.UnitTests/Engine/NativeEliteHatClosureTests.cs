@@ -38,7 +38,8 @@ public sealed class NativeEliteHatClosureTests
             [1, 2, 3, 4, 5, 6], DrumsEngineParameters.DrumMode.ProFourLane);
         var parameters = new DrumsEngineParameters(preset.HitWindow, preset.MaxMultiplier,
             preset.StarMultiplierThresholds, preset.SoloBonusStarMultiplierThresholds, preset.Mode,
-            preset.NoStarPowerOverlap, preset.EnableLanes, hiHatClosureSuppression: enabled);
+            preset.NoStarPowerOverlap, preset.EnableLanes, hiHatClosureSuppression: enabled,
+            stompSatisfiesSplash: false);
         var engine = new EliteDrumsEngine(new(Instrument.EliteDrums, Difficulty.Expert, notes, new(), new()),
             sync, parameters, bot, true, autoPedal);
         engine.Update(-1);

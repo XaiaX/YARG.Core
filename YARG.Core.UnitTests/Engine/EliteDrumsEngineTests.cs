@@ -19,7 +19,9 @@ public class EliteDrumsEngineTests
         new(pad, dynamics, hat, pedal, false, DrumNoteFlags.None, NoteFlags.None,
             EliteDrumNote.EliteDrumsChannelFlag.None, time, (uint) (time * 960), false);
 
-    private static EliteDrumsEngine Create(params EliteDrumNote[] notes)
+    private static EliteDrumsEngine Create(params EliteDrumNote[] notes) => Create(true, notes);
+
+    private static EliteDrumsEngine Create(bool stompSatisfiesSplash, params EliteDrumNote[] notes)
     {
         var chart = new InstrumentDifficulty<EliteDrumNote>(Instrument.EliteDrums, Difficulty.Expert,
             new(notes), new(), new());
@@ -27,6 +29,10 @@ public class EliteDrumsEngineTests
         sync.Tempos.Add(new TempoChange(120, 0, 0));
         var parameters = EnginePreset.Default.Drums.Create([1f, 2f, 3f, 4f, 5f, 6f],
             [1f, 2f, 3f, 4f, 5f, 6f], DrumsEngineParameters.DrumMode.ProFourLane);
+        parameters = new DrumsEngineParameters(parameters.HitWindow, parameters.MaxMultiplier,
+            parameters.StarMultiplierThresholds, parameters.SoloBonusStarMultiplierThresholds,
+            parameters.Mode, parameters.NoStarPowerOverlap, parameters.EnableLanes,
+            stompSatisfiesSplash: stompSatisfiesSplash);
         return new EliteDrumsEngine(chart, sync, parameters, false, true);
     }
 
@@ -328,20 +334,21 @@ public class EliteDrumsEngineTests
         Assert.That(engine.EngineStats.Combo, Is.EqualTo(1));
     }
 
-    [Test]
-    public void SplashIsNotStomp_AndMismatchAfterFirstNoteDoesNotOverhit()
+    [TestCase(false)]
+    [TestCase(true)]
+    public void StompSatisfiesSplashOnlyUnderRecordedRuleAndUnmatchedPedalMotionIsFree(bool allowStomp)
     {
         var first = MakeNote(EliteDrumNote.EliteDrumPad.Snare);
         var splash = MakeNote(EliteDrumNote.EliteDrumPad.HatPedal, 2,
             pedal: EliteDrumNote.EliteDrumsHatPedalType.Splash);
         first.NextNote = splash;
         splash.PreviousNote = first;
-        var engine = Create(first, splash);
+        var engine = Create(allowStomp, first, splash);
         Press(engine, 1, EliteDrumsAction.EliteSnare);
         Press(engine, 2, EliteDrumsAction.EliteStomp);
         Assert.Multiple(() =>
         {
-            Assert.That(splash.WasHit, Is.False);
+            Assert.That(splash.WasHit, Is.EqualTo(allowStomp));
             Assert.That(engine.EngineStats.Overhits, Is.Zero);
             Assert.That(engine.EngineStats.OverhitsByAction.GetValueOrDefault((int) EliteDrumsAction.EliteStomp), Is.Zero);
         });

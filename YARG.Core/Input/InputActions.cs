@@ -321,6 +321,13 @@
         /// <summary>Calibrated MIDI CC crossing into the closed hi-hat range.</summary>
         EliteHiHatPosition = 14,
 
+        /// <summary>Hi-hat hit velocity; articulation is determined by the held pedal state.</summary>
+        EliteHiHat = 15,
+        /// <summary>Held hi-hat pedal state: pressed is closed, released is open. Does not strike a note.</summary>
+        EliteHiHatPedalState = 16,
+        /// <summary>A genuine pedal closure, setting closed state and striking a pedal gem once.</summary>
+        EliteHiHatPedalHit = 17,
+
         /// <summary>4L Drums red drum hit velocity</summary>
         FourLaneRedDrum = 100,
         /// <summary>4L Drums yellow drum hit velocity</summary>

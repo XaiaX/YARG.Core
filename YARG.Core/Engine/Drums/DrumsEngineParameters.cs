@@ -26,6 +26,8 @@ namespace YARG.Core.Engine.Drums
         public readonly bool HiHatClosureSuppression;
         public readonly bool LenientHiHatArticulation;
         public readonly bool AlternateGhostScoring;
+        /// <summary>Accept pedal closures and discrete stomps for splash gems; frozen for replay compatibility.</summary>
+        public readonly bool StompSatisfiesSplash;
         public enum NativeLaneRules : byte
         {
             RequireOpener,
@@ -72,7 +74,7 @@ namespace YARG.Core.Engine.Drums
             byte classicArticulationRuleset = CURRENT_CLASSIC_ARTICULATIONS,
             byte eliteCymbalMergePolicy = EliteDrumsCymbalProjection.CURRENT_POLICY,
             byte eliteHiHatSustains = 2, bool lenientHiHatArticulation = false, bool alternateGhostScoring = false,
-            NativeLaneRules laneRules = NativeLaneRules.ProtectPlayableInterval)
+            NativeLaneRules laneRules = NativeLaneRules.ProtectPlayableInterval, bool stompSatisfiesSplash = true)
             : base(hitWindow, maxMultiplier, 0, 0, starMultiplierThresholds, soloBonusStarMultiplierThresholds, enableLanes)
         {
             EliteHiHatSustains = eliteHiHatSustains;
@@ -86,6 +88,7 @@ namespace YARG.Core.Engine.Drums
             HiHatClosureSuppression = hiHatClosureSuppression;
             LenientHiHatArticulation = lenientHiHatArticulation;
             AlternateGhostScoring = alternateGhostScoring;
+            StompSatisfiesSplash = stompSatisfiesSplash;
             LaneRules = laneRules;
             if (LaneRules > NativeLaneRules.ProtectPlayableInterval)
                 throw new ArgumentOutOfRangeException(nameof(laneRules));
@@ -155,6 +158,7 @@ namespace YARG.Core.Engine.Drums
             {
                 LaneRules = NativeLaneRules.AllowLateEntry;
             }
+            StompSatisfiesSplash = version >= ReplayIO.HI_HAT_PEDAL_HIT_MIN && stream.ReadBoolean();
         }
 
         public override void Serialize(BinaryWriter writer)
@@ -175,6 +179,7 @@ namespace YARG.Core.Engine.Drums
             writer.Write(LenientHiHatArticulation);
             writer.Write(AlternateGhostScoring);
             writer.Write((byte) LaneRules);
+            writer.Write(StompSatisfiesSplash);
         }
 
         private void ValidateClassicArticulations()

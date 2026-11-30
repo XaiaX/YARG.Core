@@ -1,5 +1,6 @@
 // pattern: Functional Core
 using NUnit.Framework;
+using YARG.Core.Input;
 using YARG.Core.Input.Diagnostics;
 
 namespace YARG.Core.UnitTests.Input;
@@ -188,6 +189,49 @@ public sealed class MidiTestSessionTests
         session.PedalController = new(1, 0, 4);
         Assert.That(session.CurrentPedalValue, Is.EqualTo(77));
         Assert.That(session.CurrentPedalClosed, Is.True);
+    }
+
+    [TestCase(false, 100)]
+    [TestCase(true, 20)]
+    public void PedalStateCcUsesPositionInversionAndTakesPriorityOverStomp(bool inverted, byte value)
+    {
+        var session = new MidiTestSession(Configuration(
+            Binding((int)EliteDrumsAction.EliteStomp, controller: true, number: 11, pedal: true),
+            Binding((int)EliteDrumsAction.EliteHiHatPedalState, controller: true, number: 4,
+                pedal: true, inverted: inverted, threshold: .6f)));
+        session.Receive(Message(status: 0xB0, number: 11, value: 127));
+        var record = session.Receive(Message(status: 0xB0, number: 4, value: value))!.Value;
+        Assert.That(record.PedalController, Is.EqualTo(new MidiTestAddress(1, 0, 4)));
+        Assert.That(record.PedalClosed, Is.True);
+        var note = session.Receive(Message())!.Value;
+        session.Receive(Message(status: 0xB0, number: 4, value: inverted ? (byte)127 : (byte)0));
+        Assert.That(note.PedalClosed, Is.True, "A note retains the pedal state at receipt.");
+        Assert.That(session.CurrentPedalClosed, Is.False);
+    }
+
+    [Test]
+    public void ConflictingLegacyAndNewPositionThresholdsRemainAmbiguous()
+    {
+        var session = new MidiTestSession(Configuration(
+            Binding((int)EliteDrumsAction.EliteHiHatPosition, controller: true, number: 4,
+                pedal: true, threshold: .5f),
+            Binding((int)EliteDrumsAction.EliteHiHatPedalState, controller: true, number: 4,
+                pedal: true, threshold: .8f)));
+        session.Receive(Message(status: 0xB0, number: 4, value: 100));
+        Assert.That(session.PedalController, Is.EqualTo(new MidiTestAddress(1, 0, 4)));
+        Assert.That(session.CurrentPedalClosed, Is.Null);
+    }
+
+    [Test]
+    public void NewPositionMappingRetainsPhysicalChannelAmbiguity()
+    {
+        var session = new MidiTestSession(Configuration(
+            Binding((int)EliteDrumsAction.EliteHiHatPedalState, controller: true, number: 4, pedal: true)));
+        session.Receive(Message(status: 0xB0, number: 4, value: 100));
+        Assert.That(session.PedalController, Is.EqualTo(new MidiTestAddress(1, 0, 4)));
+        session.Receive(Message(status: 0xB1, number: 4, value: 20));
+        Assert.That(session.PedalController, Is.Null);
+        Assert.That(session.CurrentPedalClosed, Is.Null);
     }
 
     [Test]

@@ -18,12 +18,12 @@ namespace YARG.Core.Game
         public static EliteDrumsColorRole GetInputRole(EliteDrumsAction action) => action switch
         {
             EliteDrumsAction.Kick => EliteDrumsColorRole.Kick,
-            EliteDrumsAction.EliteStomp => EliteDrumsColorRole.Stomp,
+            EliteDrumsAction.EliteStomp or EliteDrumsAction.EliteHiHatPedalHit => EliteDrumsColorRole.Stomp,
             EliteDrumsAction.EliteSplash => EliteDrumsColorRole.Splash,
             EliteDrumsAction.EliteSnare => EliteDrumsColorRole.Snare,
             EliteDrumsAction.EliteClosedHiHat => EliteDrumsColorRole.HatClosed,
             EliteDrumsAction.EliteOpenHiHat => EliteDrumsColorRole.HatOpen,
-            EliteDrumsAction.EliteSizzleHiHat => EliteDrumsColorRole.HatIndifferent,
+            EliteDrumsAction.EliteSizzleHiHat or EliteDrumsAction.EliteHiHat => EliteDrumsColorRole.HatIndifferent,
             EliteDrumsAction.EliteLeftCrash => EliteDrumsColorRole.LeftCrash,
             EliteDrumsAction.EliteRide => EliteDrumsColorRole.Ride,
             EliteDrumsAction.EliteRightCrash => EliteDrumsColorRole.RightCrash,

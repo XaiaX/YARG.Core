@@ -121,7 +121,7 @@ namespace YARG.Core.Input.Diagnostics
             binding.Number == address.Number && (binding.Channel == -1 || binding.Channel == address.Channel);
 
         private static bool IsPositionBinding(MidiTestBinding binding) =>
-            binding.Action == (int)EliteDrumsAction.EliteHiHatPosition;
+            binding.Action is (int)EliteDrumsAction.EliteHiHatPosition or (int)EliteDrumsAction.EliteHiHatPedalState;
 
         private MidiTestAddress? FindAutomaticPedalController()
         {

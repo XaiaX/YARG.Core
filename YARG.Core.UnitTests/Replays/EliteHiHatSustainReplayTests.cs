@@ -73,7 +73,7 @@ public sealed class EliteHiHatSustainReplayTests
         using var memory = new MemoryStream();
         using var writer = new BinaryWriter(memory);
         NativeEliteReplayFixture.Parameters().Serialize(writer);
-        memory.SetLength(memory.Length - 4);
+        memory.SetLength(memory.Length - 5);
         memory.Position = memory.Length;
         writer.Write(0x12345678);
         using var array = FixedArray<byte>.Alloc((int)memory.Length);
