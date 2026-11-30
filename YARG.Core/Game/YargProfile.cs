@@ -154,6 +154,14 @@ namespace YARG.Core.Game
         /// <summary>Local MIDI Drumkit profile preference for the volume-based Elite cymbal models.</summary>
         public bool UseVolumeCymbals = DEFAULT_USE_VOLUME_CYMBALS;
 
+        private EliteFlatFlamStyle _flatFlamStyle;
+        public EliteFlatFlamStyle FlatFlamStyle
+        {
+            get => _flatFlamStyle;
+            set => _flatFlamStyle = value is EliteFlatFlamStyle.CenterBandWide or EliteFlatFlamStyle.CenterBandRegular
+                ? value : EliteFlatFlamStyle.Classic;
+        }
+
         /// <summary>Local presentation of the experimental open hi-hat well.</summary>
         public DrumOpenHatGlow OpenHatGlow = DrumOpenHatGlowExtensions.DEFAULT_MODE;
         private DrumOpenHatPulseCadence? _openHatPulseCadence;
@@ -208,6 +216,13 @@ namespace YARG.Core.Game
         public bool OneFretHiHatSustains;
         /// <summary>Display only: hide hi-hat tails and sustained receptor effects.</summary>
         public bool HideHiHatSustains;
+        public bool ConnectSequentialOpenHats = true;
+        private int _hiHatWaveSubdivision = 16;
+        public int HiHatWaveSubdivision
+        {
+            get => _hiHatWaveSubdivision;
+            set => _hiHatWaveSubdivision = value is 32 or 16 or 8 or 4 or 2 ? value : 16;
+        }
 
         /// <summary>
         /// The selected instrument.

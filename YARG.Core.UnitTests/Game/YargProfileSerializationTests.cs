@@ -51,6 +51,44 @@ public sealed class YargProfileSerializationTests
         });
     }
 
+    [TestCase(EliteFlatFlamStyle.Classic)]
+    [TestCase(EliteFlatFlamStyle.CenterBandWide)]
+    [TestCase(EliteFlatFlamStyle.CenterBandRegular)]
+    public void FlatFlamStylePersistsPerProfile(EliteFlatFlamStyle style)
+    {
+        var profile = new YargProfile { FlatFlamStyle = style };
+        var restored = JsonConvert.DeserializeObject<YargProfile>(JsonConvert.SerializeObject(profile))!;
+        Assert.That(restored.FlatFlamStyle, Is.EqualTo(style));
+    }
+
+    [TestCase("{}")]
+    [TestCase("{\"FlatFlamStyle\":99}")]
+    public void MissingOrUnknownFlatFlamStyleUsesClassic(string json)
+    {
+        Assert.That(JsonConvert.DeserializeObject<YargProfile>(json)!.FlatFlamStyle, Is.EqualTo(EliteFlatFlamStyle.Classic));
+    }
+
+    [TestCase(32)]
+    [TestCase(16)]
+    [TestCase(8)]
+    [TestCase(4)]
+    [TestCase(2)]
+    public void HiHatWaveSpacingPersistsPerProfile(int subdivision)
+    {
+        Assert.That(JsonConvert.DeserializeObject<YargProfile>("{}")!.HiHatWaveSubdivision, Is.EqualTo(16));
+        var profile = new YargProfile { HiHatWaveSubdivision = subdivision };
+        var restored = JsonConvert.DeserializeObject<YargProfile>(JsonConvert.SerializeObject(profile))!;
+        Assert.That(restored.HiHatWaveSubdivision, Is.EqualTo(subdivision));
+    }
+
+    [Test]
+    public void ConnectedOpenHatsDefaultOnForExistingProfilesAndRememberOptOut()
+    {
+        Assert.That(JsonConvert.DeserializeObject<YargProfile>("{}")!.ConnectSequentialOpenHats, Is.True);
+        var profile = new YargProfile { ConnectSequentialOpenHats = false };
+        Assert.That(JsonConvert.DeserializeObject<YargProfile>(JsonConvert.SerializeObject(profile))!.ConnectSequentialOpenHats, Is.False);
+    }
+
     [Test]
     public void VolumeCymbalsDefaultOnAndPreserveEachProfilesSavedChoice()
     {
