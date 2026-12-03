@@ -264,7 +264,8 @@ namespace YARG.Core.Chart
 
             bool isDoubleKick = pad is FourLaneDrumPad.Kick && ((moonNote.flags & Flags.InstrumentPlus) != 0);
 
-            var note = new DrumNote(pad, noteType, drumFlags, generalFlags, time, moonNote.tick, isDoubleKick, GetStem(pad));
+            var note = new DrumNote(pad, noteType, drumFlags, generalFlags, time, moonNote.tick, isDoubleKick,
+                GetGeneratedDrumStem(moonNote, GetStem(pad)));
             return GetConversionOrigin(moonNote) is { } origin ? note.WithConversionOrigin(origin) : note;
         }
 
@@ -291,7 +292,8 @@ namespace YARG.Core.Chart
 
             bool isDoubleKick = pad is FiveLaneDrumPad.Kick && ((moonNote.flags & Flags.InstrumentPlus) != 0);
 
-            var note = new DrumNote(pad, noteType, drumFlags, generalFlags, time, moonNote.tick, isDoubleKick, GetStem(pad));
+            var note = new DrumNote(pad, noteType, drumFlags, generalFlags, time, moonNote.tick, isDoubleKick,
+                GetGeneratedDrumStem(moonNote, GetStem(pad)));
             return GetConversionOrigin(moonNote) is { } origin ? note.WithConversionOrigin(origin) : note;
         }
 
@@ -476,7 +478,8 @@ namespace YARG.Core.Chart
             };
         }
 
-        private FiveLaneDrumPad GetFiveLaneFromFourLane(MoonNote moonNote, DrumsType? conversionType = null)
+        private FiveLaneDrumPad GetFiveLaneFromFourLane(MoonNote moonNote, DrumsType? conversionType = null,
+            bool applyDiscoFlip = true)
         {
             // Conversion table:
             // | 4-lane Pro    | 5-lane |
@@ -491,7 +494,7 @@ namespace YARG.Core.Chart
             // | Y tom + B tom | R + B  |
             // | B cym + G cym | Y + O  |
 
-            var fourLanePad = MoonNoteToFourLane(moonNote, conversionType);
+            var fourLanePad = MoonNoteToFourLane(moonNote, conversionType, applyDiscoFlip);
             var pad = fourLanePad switch
             {
                 FourLaneDrumPad.Kick         => FiveLaneDrumPad.Kick,
@@ -513,7 +516,7 @@ namespace YARG.Core.Chart
                     if (note == moonNote)
                         continue;
 
-                    var otherPad = MoonNoteToFourLane(note, conversionType);
+                    var otherPad = MoonNoteToFourLane(note, conversionType, applyDiscoFlip);
                     pad = (pad, otherPad) switch
                     {
                         // (Calculated pad, other note in chord) => corrected pad to prevent same-color overlapping
@@ -537,7 +540,8 @@ namespace YARG.Core.Chart
             return (pad, cymbal);
         }
 
-        private FourLaneDrumPad MoonNoteToFourLane(MoonNote moonNote, DrumsType? conversionType = null)
+        private FourLaneDrumPad MoonNoteToFourLane(MoonNote moonNote, DrumsType? conversionType = null,
+            bool applyDiscoFlip = true)
         {
             var pad = moonNote.drumPad switch
             {
@@ -555,7 +559,7 @@ namespace YARG.Core.Chart
                 var flags = moonNote.flags;
 
                 // Disco flip uses the same transformed identity for Pro and Five Lane.
-                if (_mixSetting == DrumsMixSetting.DiscoFlip)
+                if (applyDiscoFlip && _mixSetting == DrumsMixSetting.DiscoFlip)
                 {
                     var identity = ApplyDiscoFlipIdentity(moonNote.drumPad,
                         (flags & MoonNote.Flags.ProDrums_Cymbal) != 0, true);
@@ -639,10 +643,24 @@ namespace YARG.Core.Chart
             ResetDrumMixState();
             var downchart = _downChartsByTarget[instrument][difficulty];
 
-            var notes = GetNotes(downchart, difficulty, createNote, processText);
+            void ProcessGeneratedText(MoonText text)
+            {
+                // Corrected Elite charts are already in their output's visual coordinates.
+                // Only Standard 4L uses the Elite disco swap; Pro/Five keep their kit identities.
+                if (_correctedDrumStemRouting && instrument != Instrument.FourLaneDrums &&
+                    TextEvents.TryParseDrumsMixEvent(text.text, out _, out _, out var setting) &&
+                    setting == DrumsMixSetting.DiscoFlip)
+                    return;
+                processText?.Invoke(text);
+            }
+
+            var notes = GetNotes(downchart, difficulty, createNote, ProcessGeneratedText);
             var phrases = GetPhrases(downchart);
             var textEvents = GetTextEvents(downchart);
-            var chart = new InstrumentDifficulty<DrumNote>(instrument, difficulty, notes, phrases, textEvents);
+            var chart = new InstrumentDifficulty<DrumNote>(instrument, difficulty, notes, phrases, textEvents)
+            {
+                IsEliteDrumDownchart = true
+            };
             EliteDrumConversionLedger? ledger = _conversionLedgers.TryGetValue((instrument, difficulty), out var storedLedger)
                 ? storedLedger
                 : null;

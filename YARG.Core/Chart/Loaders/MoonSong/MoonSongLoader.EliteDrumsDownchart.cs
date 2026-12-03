@@ -13,6 +13,7 @@ namespace YARG.Core.Chart
         private readonly Dictionary<Instrument, Dictionary<Difficulty, MoonChart>> _downChartsByTarget = new();
         private readonly Dictionary<(Instrument, Difficulty), EliteDrumConversionLedger> _conversionLedgers = new();
         private readonly Dictionary<(Instrument, Difficulty), Dictionary<MoonNote, EliteDrumConversionOrigin>> _emittedOriginsByTargetAndDifficulty = new();
+        private bool _correctedDrumStemRouting = true;
 
         internal IReadOnlyDictionary<(Instrument, Difficulty), EliteDrumConversionLedger> ConversionLedgers => _conversionLedgers;
 
@@ -63,9 +64,10 @@ namespace YARG.Core.Chart
 
             var resolvedOrigins = new Dictionary<MoonNote, EliteDrumNote>();
             var resolvedConversionOrigins = new Dictionary<MoonNote, EliteDrumConversionOrigin>();
-            var notes = ResolveDownchartCollisions(unresolvedChords, resolvedOrigins, resolvedConversionOrigins);
+            var preDiscoPads = new Dictionary<MoonNote, MoonNote.DrumPad>();
+            var notes = ResolveDownchartCollisions(unresolvedChords, resolvedOrigins, resolvedConversionOrigins,
+                preDiscoPads, eliteDrumsDifficulty.Phrases, outputInstrument);
             _emittedOriginsByTargetAndDifficulty[(outputInstrument, difficulty)] = resolvedConversionOrigins;
-
             // Authored hand-lane phrase instances are recorded here, at conversion time,
             // from the authored Elite track itself. Membership is the set of authored
             // hand-pad gems inside the authored interval; it is never inferred from
@@ -126,6 +128,10 @@ namespace YARG.Core.Chart
                 moonChart.Add(note);
             }
 
+            // Final five-lane columns depend on the linked chord, including its shunts.
+            if (_correctedDrumStemRouting)
+                BuildGeneratedDrumStems(eliteDrumsDifficulty, outputInstrument, notes, resolvedOrigins, preDiscoPads);
+
             // A CodaEnd source can be omitted (for example an unforced pedal or a
             // capped third hand gem). Retain the marker on the final surviving output
             // chord at or before that source endpoint, without touching the source track.
@@ -152,6 +158,12 @@ namespace YARG.Core.Chart
             {
                 new(discoOffText, 0)
             };
+            if (_correctedDrumStemRouting)
+            {
+                foreach (var text in eliteDrumsDifficulty.TextEvents)
+                    if (IsSnareStemEventForDifficulty(text, difficulty, out _))
+                        textEvents.Add(new MoonText(text.Text, text.Tick));
+            }
 
             foreach (var phrase in eliteDrumsDifficulty.Phrases)
             {
@@ -304,10 +316,8 @@ namespace YARG.Core.Chart
             DownchartNote? secondHandGem = null;
             foreach (var eliteDrumNote in eliteDrumChord.AllNotes)
             {
-                // Disco Flip is applied exactly once by the final target conversion
-                // (MoonNoteToFourLane). Do not mutate generated Moon pads here: Pro/Five
-                // conversion consumes the generated mix event, while Four Lane preserves
-                // the unflipped pad/event semantics.
+                // Resolve channel flags/flams and initial collisions before the corrected
+                // Standard disco step. Historical replays retain their final-target swap.
                 var downchartedNotes = DownchartIndividualEliteDrumsNote(eliteDrumNote, false);
                 foreach (var downchartedNote in downchartedNotes)
                 {
@@ -445,13 +455,19 @@ namespace YARG.Core.Chart
         }
         private List<MoonNote> ResolveDownchartCollisions(List<DownchartChord> unresolvedChords,
             Dictionary<MoonNote, EliteDrumNote> resolvedOrigins,
-            Dictionary<MoonNote, EliteDrumConversionOrigin> resolvedConversionOrigins)
+            Dictionary<MoonNote, EliteDrumConversionOrigin> resolvedConversionOrigins,
+            Dictionary<MoonNote, MoonNote.DrumPad> preDiscoPads, List<Phrase> phrases, Instrument target)
         {
             List<MoonNote> notes = new();
 
             foreach (var unresolvedChord in unresolvedChords)
             {
                 var resolved = ResolveDownchartCollision(unresolvedChord);
+                foreach (var generated in resolved)
+                    preDiscoPads[generated.MoonNote] = generated.MoonNote.drumPad;
+                if (_correctedDrumStemRouting && target == Instrument.FourLaneDrums && resolved.Count > 0 &&
+                    IsEliteDiscoFlipActive(phrases, resolved[0].MoonNote.tick))
+                    resolved = ApplyStandardDiscoFlip(resolved);
                 foreach (var note in resolved)
                 {
                     notes.Add(note.MoonNote);

@@ -323,11 +323,13 @@ public sealed class EliteHiHatPedalHitTests
 
     [TestCase(30)]
     [TestCase(31)]
+    [TestCase(32)]
     public void PedalRuleParameterDoesNotConsumeFollowingPayload(int version)
     {
         using var memory = new MemoryStream();
         using var writer = new BinaryWriter(memory);
         Parameters().Serialize(writer);
+        if (version < ReplayIO.CORRECTED_DRUM_STEM_ROUTING_MIN) memory.SetLength(memory.Length - sizeof(bool));
         if (version < 31 && ReplayIO.REPLAY_VERSIONS.CURRENT >= 31) memory.SetLength(memory.Length - 1);
         memory.Position = memory.Length;
         writer.Write(0x12345678);
@@ -336,6 +338,7 @@ public sealed class EliteHiHatPedalHitTests
         var stream = new FixedArrayStream(bytes);
         var restored = new DrumsEngineParameters(ref stream, version);
         Assert.That(restored.StompSatisfiesSplash, Is.EqualTo(version >= 31));
+        Assert.That(restored.CorrectedDrumStemRouting, Is.EqualTo(version >= ReplayIO.CORRECTED_DRUM_STEM_ROUTING_MIN));
         Assert.That(stream.Read<int>(Endianness.Little), Is.EqualTo(0x12345678));
     }
 }

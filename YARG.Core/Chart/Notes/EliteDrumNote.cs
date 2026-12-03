@@ -14,6 +14,8 @@ namespace YARG.Core.Chart
         public int Pad { get; }
         /// <summary>Immutable source pad before player-local cymbal projection.</summary>
         public int OriginalPad { get; }
+        /// <summary>Source audio role, independent of projected pads and Classic-to-Elite appearance.</summary>
+        public DrumStem Stem { get; }
         /// <summary>The source was moved to a separate target because both merged members occur.</summary>
         public bool IsCymbalExpanded { get; }
         /// <summary>Default display pad selected by the recorded projection policy.</summary>
@@ -57,19 +59,26 @@ namespace YARG.Core.Chart
         public EliteDrumNote (EliteDrumPad pad, DrumNoteType dynamics, EliteDrumsHatState hatState, EliteDrumsHatPedalType hatPedalType, bool isFlam, DrumNoteFlags drumFlags,
             NoteFlags flags, EliteDrumsChannelFlag channelFlag, double time, uint tick, bool isDoubleKick,
             EliteDrumSourceDefinition? sourceDefinition = null, bool isFlatFlam = false, bool? isAuthoredFlam = null, int? originalPad = null, bool isCymbalExpanded = false, int? colorPad = null,
-            IEnumerable<EliteDrumSourceDefinition>? sourceDefinitions = null)
-            : this((int)pad, dynamics, hatState, hatPedalType, isFlam, drumFlags, flags, channelFlag, time, tick, isDoubleKick, sourceDefinition, isFlatFlam, isAuthoredFlam, originalPad, isCymbalExpanded, colorPad, sourceDefinitions)
+            IEnumerable<EliteDrumSourceDefinition>? sourceDefinitions = null, DrumStem? drumStem = null)
+            : this((int)pad, dynamics, hatState, hatPedalType, isFlam, drumFlags, flags, channelFlag, time, tick, isDoubleKick, sourceDefinition, isFlatFlam, isAuthoredFlam, originalPad, isCymbalExpanded, colorPad, sourceDefinitions, drumStem)
         {
         }
 
         public EliteDrumNote(int pad, DrumNoteType dynamics, EliteDrumsHatState hatState, EliteDrumsHatPedalType hatPedalType, bool isFlam, DrumNoteFlags drumFlags,
             NoteFlags flags, EliteDrumsChannelFlag channelFlag, double time, uint tick, bool isDoubleKick,
             EliteDrumSourceDefinition? sourceDefinition = null, bool isFlatFlam = false, bool? isAuthoredFlam = null, int? originalPad = null, bool isCymbalExpanded = false, int? colorPad = null,
-            IEnumerable<EliteDrumSourceDefinition>? sourceDefinitions = null)
+            IEnumerable<EliteDrumSourceDefinition>? sourceDefinitions = null, DrumStem? drumStem = null)
             : base(flags, time, 0, tick, 0)
         {
             Pad = pad;
             OriginalPad = originalPad ?? pad;
+            Stem = drumStem ?? ((EliteDrumPad)OriginalPad switch
+            {
+                EliteDrumPad.Kick => DrumStem.Kick,
+                EliteDrumPad.Snare => DrumStem.Snare,
+                EliteDrumPad.Tom1 or EliteDrumPad.Tom2 or EliteDrumPad.Tom3 => DrumStem.Toms,
+                _ => DrumStem.Else
+            });
             IsCymbalExpanded = isCymbalExpanded;
             ColorPad = colorPad ?? (isCymbalExpanded ? pad : OriginalPad);
             Dynamics = dynamics;
@@ -91,6 +100,7 @@ namespace YARG.Core.Chart
         {
             Pad = other.Pad;
             OriginalPad = other.OriginalPad;
+            Stem = other.Stem;
             IsCymbalExpanded = other.IsCymbalExpanded;
             ColorPad = other.ColorPad;
             Dynamics = other.Dynamics;

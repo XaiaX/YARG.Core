@@ -45,7 +45,8 @@ namespace YARG.Core.Chart
                         EliteDrumsHatPedalType.Stomp, member.IsFlam,
                         member.DrumFlags & ~(DrumNoteFlags.KickLane | DrumNoteFlags.KickLaneStart | DrumNoteFlags.KickLaneEnd),
                         member.Flags & ~(NoteFlags.Tremolo | NoteFlags.Trill | NoteFlags.LaneStart | NoteFlags.LaneEnd),
-                        EliteDrumsChannelFlag.None, member.Time, member.Tick, member.IsDoubleKick, definition, isFlatFlam: member.IsFlatFlam);
+                        EliteDrumsChannelFlag.None, member.Time, member.Tick, member.IsDoubleKick, definition,
+                        isFlatFlam: member.IsFlatFlam, drumStem: member.Stem);
                     if (parent is null) parent = converted;
                     else parent.AddChildNote(converted);
                 }

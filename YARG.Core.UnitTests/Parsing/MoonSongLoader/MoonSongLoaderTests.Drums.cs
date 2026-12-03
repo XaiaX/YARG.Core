@@ -1043,7 +1043,7 @@ namespace YARG.Core.UnitTests.Parsing
         }
 
         [Test]
-        public void ForcedEliteDrumsDownchart_DiscoFlipAppliesOnceToProButNotFourLane()
+        public void ForcedEliteDrumsDownchart_DiscoFlipAppliesToStandardAndPreservesStemIdentity()
         {
             var song = CreateSong();
             var chart = song.GetChart(MoonSong.MoonInstrument.EliteDrums, MoonSong.Difficulty.Expert);
@@ -1059,12 +1059,12 @@ namespace YARG.Core.UnitTests.Parsing
             var five = downcharts[Instrument.FiveLaneDrums].GetDifficulty(Difficulty.Expert);
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(pro.Notes.Select(n => n.Pad).ToArray(), Is.EqualTo(new[] { (int)FourLaneDrumPad.RedDrum, (int)FourLaneDrumPad.YellowCymbal, (int)FourLaneDrumPad.RedDrum, (int)FourLaneDrumPad.RedDrum }));
-                Assert.That(four.Notes.Select(n => n.Pad).ToArray(), Is.EqualTo(new[] { (int)FourLaneDrumPad.RedDrum, (int)FourLaneDrumPad.RedDrum, (int)FourLaneDrumPad.YellowDrum, (int)FourLaneDrumPad.RedDrum }));
-                Assert.That(five.Notes.Select(n => n.Pad).ToArray(), Is.EqualTo(new[] { (int)FiveLaneDrumPad.Red, (int)FiveLaneDrumPad.Yellow, (int)FiveLaneDrumPad.Red, (int)FiveLaneDrumPad.Red }));
-                Assert.That(pro.Notes.Select(n => n.Stem).ToArray(), Is.EqualTo(new[] { DrumStem.Snare, DrumStem.Else, DrumStem.Snare, DrumStem.Snare }));
-                Assert.That(four.Notes.Select(n => n.Stem).ToArray(), Is.EqualTo(new[] { DrumStem.Snare, DrumStem.Else, DrumStem.Snare, DrumStem.Snare }));
-                Assert.That(five.Notes.Select(n => n.Stem).ToArray(), Is.EqualTo(new[] { DrumStem.Snare, DrumStem.Else, DrumStem.Snare, DrumStem.Snare }));
+                Assert.That(pro.Notes.Select(n => n.Pad).ToArray(), Is.EqualTo(new[] { (int)FourLaneDrumPad.RedDrum, (int)FourLaneDrumPad.RedDrum, (int)FourLaneDrumPad.YellowCymbal, (int)FourLaneDrumPad.RedDrum }));
+                Assert.That(four.Notes.Select(n => n.Pad).ToArray(), Is.EqualTo(new[] { (int)FourLaneDrumPad.RedDrum, (int)FourLaneDrumPad.YellowDrum, (int)FourLaneDrumPad.RedDrum, (int)FourLaneDrumPad.RedDrum }));
+                Assert.That(five.Notes.Select(n => n.Pad).ToArray(), Is.EqualTo(new[] { (int)FiveLaneDrumPad.Red, (int)FiveLaneDrumPad.Red, (int)FiveLaneDrumPad.Yellow, (int)FiveLaneDrumPad.Red }));
+                Assert.That(pro.Notes.Select(n => n.Stem).ToArray(), Is.EqualTo(new[] { DrumStem.Snare, DrumStem.Snare, DrumStem.Else, DrumStem.Snare }));
+                Assert.That(four.Notes.Select(n => n.Stem).ToArray(), Is.EqualTo(new[] { DrumStem.Snare, DrumStem.Snare, DrumStem.Else, DrumStem.Snare }));
+                Assert.That(five.Notes.Select(n => n.Stem).ToArray(), Is.EqualTo(new[] { DrumStem.Snare, DrumStem.Snare, DrumStem.Else, DrumStem.Snare }));
                 Assert.That(pro.Phrases.Any(p => p.Type == PhraseType.TrillLane), Is.False);
                 Assert.That(four.Phrases.Any(p => p.Type == PhraseType.TrillLane), Is.False);
                 Assert.That(five.Phrases.Any(p => p.Type == PhraseType.TrillLane), Is.False);

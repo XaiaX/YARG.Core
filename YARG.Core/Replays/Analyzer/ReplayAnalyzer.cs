@@ -277,7 +277,8 @@ namespace YARG.Core.Replays.Analyzer
 
                     var notes = DrumPlaybackPreparer.PrepareClassicRuleset(_chart,
                         DrumDifficultySelector.SelectTrack(_chart, profile).GetDifficulty(profile.CurrentDifficulty),
-                        ((DrumsEngineParameters)parameters).ClassicArticulationRuleset);
+                        ((DrumsEngineParameters)parameters).ClassicArticulationRuleset,
+                        ((DrumsEngineParameters)parameters).CorrectedDrumStemRouting);
                     profile.ApplyModifiers(notes, _chart.SyncTrack);
                     // TODO: Implement support for custom RockMeterPresets in replays
                     manager.Register((DrumsEngine)engine, notes, _chart, rockMeterPreset);
@@ -328,7 +329,8 @@ namespace YARG.Core.Replays.Analyzer
 
             var prepared = DrumPlaybackPreparer.Prepare(_chart, playback,
                 notes => profile.ApplyModifiers(notes, _chart.SyncTrack),
-                notes => profile.ApplyModifiers(notes, _chart.SyncTrack), parameters.ClassicArticulationRuleset);
+                notes => profile.ApplyModifiers(notes, _chart.SyncTrack), parameters.ClassicArticulationRuleset,
+                correctedDrumStemRouting: parameters.CorrectedDrumStemRouting);
             prepared.Classic?.SetDrumActivationFlags(profile.StarPowerActivationType);
             prepared.Elite?.SetDrumActivationFlags(profile.StarPowerActivationType);
             if (prepared.Elite is { } elite)
@@ -434,7 +436,8 @@ namespace YARG.Core.Replays.Analyzer
                     // missing or malformed targets never fall back to a native track.
                     var notes = DrumPlaybackPreparer.PrepareClassicRuleset(_chart,
                         DrumDifficultySelector.SelectTrack(_chart, profile).GetDifficulty(profile.CurrentDifficulty),
-                        ((DrumsEngineParameters)parameters).ClassicArticulationRuleset);
+                        ((DrumsEngineParameters)parameters).ClassicArticulationRuleset,
+                        ((DrumsEngineParameters)parameters).CorrectedDrumStemRouting);
                     notes.SetDrumActivationFlags(profile.StarPowerActivationType);
                     profile.ApplyModifiers(notes, _chart.SyncTrack);
                     foreach (var note in notes.Notes)

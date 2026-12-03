@@ -68,6 +68,9 @@ namespace YARG.Core.Chart
             {
                 var convertedNote = create(moonNote, phrases, notes);
                 var original = originalMembers[moonNote];
+                // These pads already express the source's resolved mix/disco identity.
+                // Reparsing their colors must not overwrite the corresponding audio role.
+                convertedNote = convertedNote.WithStem(original.Stem);
                 convertedNote.ActivateFlag(original.Flags & (NoteFlags.CodaStart | NoteFlags.CodaEnd));
                 if (original.IsTremolo) convertedNote.ActivateFlag(NoteFlags.Tremolo);
                 if (original.IsTrill) convertedNote.ActivateFlag(beginner ? NoteFlags.Tremolo : NoteFlags.Trill);
@@ -76,6 +79,7 @@ namespace YARG.Core.Chart
             }
             var converted = loader.LoadDrumDifficulty(output, beginner ? Difficulty.Beginner : source.Difficulty,
                 CreateWithMembership, loader.HandleTextEvent, DrumsFinalPass);
+            converted.IsEliteDrumDownchart = source.IsEliteDrumDownchart;
             converted.Phrases.AddRange(source.Phrases.Select(p => p.Clone()));
             converted.TextEvents.AddRange(source.TextEvents.Select(p => p.Clone()));
             converted.RangeShiftEvents.AddRange(source.RangeShiftEvents.Select(p => p.Clone()));
@@ -83,11 +87,17 @@ namespace YARG.Core.Chart
         }
 
         internal static InstrumentDifficulty<DrumNote> ConvertPlaybackElite(
-            InstrumentDifficulty<EliteDrumNote> source, Instrument output, uint resolution, bool classicArticulations = true)
+            InstrumentDifficulty<EliteDrumNote> source, Instrument output, uint resolution, bool classicArticulations = true,
+            bool correctedDrumStemRouting = true)
         {
             var settings = ParseSettings.Default;
             settings.DrumsType = DrumsType.FourLane;
-            var loader = new MoonSongLoader(new MoonSong(resolution), settings) { _loadingAuthoredDrums = true, _classicDrumArticulations = classicArticulations };
+            var loader = new MoonSongLoader(new MoonSong(resolution), settings)
+            {
+                _loadingAuthoredDrums = true,
+                _classicDrumArticulations = classicArticulations,
+                _correctedDrumStemRouting = correctedDrumStemRouting
+            };
             // The existing downcharter expects all historical tier keys; populate them with empty
             // difficulties, never a different source's notes.
             var tiers = new Dictionary<Difficulty, InstrumentDifficulty<EliteDrumNote>>();

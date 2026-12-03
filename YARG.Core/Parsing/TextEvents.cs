@@ -218,40 +218,36 @@ namespace YARG.Core.Parsing
             setting = 0;
 
             const string MIX_PREFIX = "snare_stem";
-            if (!text.StartsWith(MIX_PREFIX))
+            if (!text.StartsWith(MIX_PREFIX, StringComparison.Ordinal))
                 return false;
-            text = text[MIX_PREFIX.Length..].SkipSpaceOrUnderscore();
+            text = text[MIX_PREFIX.Length..];
+            if (text.IsEmpty || (text[0] != ' ' && text[0] != '_'))
+                return false;
+            text = text.SkipSpaceOrUnderscore();
+
+            if (text.IsEmpty || !text[0].TryAsciiToNumber(out uint pad) || pad > 3)
+                return false;
+            setting = (EliteDrumsSnareStemSetting)pad;
+            text = text[1..];
             if (text.IsEmpty)
+                return true;
+            if (text[0] != ' ' && text[0] != '_')
                 return false;
 
-            // Parse difficulty number
-            if (!text[0].TryAsciiToNumber(out uint pad))
-                return false;
-            text = text[1..].SkipSpaceOrUnderscore();
-
-            switch (pad)
-            {
-                case 0 or 1 or 2 or 3: setting = (EliteDrumsSnareStemSetting)pad; break;
-                default: return false;
-            }
-
-            // Skip space
             text = text.SkipSpaceOrUnderscore();
             if (text.IsEmpty)
-                return false;
+                return true;
 
-            // Parse difficulty number
-            if (text[0].TryAsciiToNumber(out uint diffNumber))
+            if (!text[0].TryAsciiToNumber(out uint diffNumber) || diffNumber > 3 ||
+                !text[1..].SkipSpaceOrUnderscore().IsEmpty)
+                return false;
+            difficulty = diffNumber switch
             {
-                switch (diffNumber)
-                {
-                    case 3: difficulty = Difficulty.Expert; break;
-                    case 2: difficulty = Difficulty.Hard; break;
-                    case 1: difficulty = Difficulty.Medium; break;
-                    case 0: difficulty = Difficulty.Easy; break;
-                    default: break;
-                }
-            }
+                0 => Difficulty.Easy,
+                1 => Difficulty.Medium,
+                2 => Difficulty.Hard,
+                _ => Difficulty.Expert
+            };
 
             return true;
         }

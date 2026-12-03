@@ -53,7 +53,7 @@ public sealed class NativeEliteHatClosureReplayTests
         using var memory = new MemoryStream();
         using var writer = new BinaryWriter(memory);
         Parameters(true).Serialize(writer);
-        memory.SetLength(memory.Length - 16); // Remove the v22 closure fields and later policy fields.
+        memory.SetLength(memory.Length - 17); // Remove the v22 closure fields and later policy fields through v32.
         memory.Position = memory.Length;
         writer.Write(0x12345678);
         using var array = FixedArray<byte>.Alloc((int)memory.Length);
@@ -62,6 +62,7 @@ public sealed class NativeEliteHatClosureReplayTests
         var read = new DrumsEngineParameters(ref stream, 21);
         Assert.That(read.HiHatClosureSuppression, Is.False);
         Assert.That(read.HiHatClosureWindow, Is.EqualTo(.03));
+        Assert.That(read.CorrectedDrumStemRouting, Is.False);
         Assert.That(stream.Read<int>(Endianness.Little), Is.EqualTo(0x12345678));
     }
 

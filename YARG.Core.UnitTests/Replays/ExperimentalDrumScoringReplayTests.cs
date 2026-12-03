@@ -7,6 +7,7 @@ using YARG.Core.Extensions;
 using YARG.Core.Game;
 using YARG.Core.Input;
 using YARG.Core.IO;
+using YARG.Core.Replays;
 using static YARG.Core.Chart.EliteDrumNote;
 
 namespace YARG.Core.UnitTests.Replays;
@@ -66,11 +67,13 @@ public sealed class ExperimentalDrumScoringReplayTests
     [TestCase(29)]
     [TestCase(30)]
     [TestCase(31)]
+    [TestCase(32)]
     public void DrumStatsKeepPayloadBoundariesAcrossReplayVersions(int version)
     {
         using var memory = new MemoryStream();
         using var writer = new BinaryWriter(memory);
         Parameters().Serialize(writer);
+        if (version < ReplayIO.CORRECTED_DRUM_STEM_ROUTING_MIN) memory.Position -= sizeof(bool);
         if (version < 31) memory.Position -= sizeof(bool);
         if (version == 29)
         {
@@ -101,6 +104,7 @@ public sealed class ExperimentalDrumScoringReplayTests
         };
         Assert.That(restored.LaneRules, Is.EqualTo(expectedRules));
         Assert.That(restored.StompSatisfiesSplash, Is.EqualTo(version >= 31));
+        Assert.That(restored.CorrectedDrumStemRouting, Is.EqualTo(version >= ReplayIO.CORRECTED_DRUM_STEM_ROUTING_MIN));
         Assert.That(restored.LenientHiHatArticulation, Is.EqualTo(version >= 27));
         Assert.That(restored.AlternateGhostScoring, Is.EqualTo(version >= 27));
         Assert.That(stats.MisarticulatedHiHats, Is.EqualTo(version >= 27 ? 3 : 0));

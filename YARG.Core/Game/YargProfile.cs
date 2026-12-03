@@ -217,6 +217,7 @@ namespace YARG.Core.Game
         /// <summary>Display only: hide hi-hat tails and sustained receptor effects.</summary>
         public bool HideHiHatSustains;
         public bool ConnectSequentialOpenHats = true;
+        public bool StandingHiHatRings;
         private int _hiHatWaveSubdivision = 16;
         public int HiHatWaveSubdivision
         {
@@ -290,7 +291,7 @@ namespace YARG.Core.Game
             CurrentInstrument == Instrument.EliteDrums && EliteDrumsDownchartTarget is null;
 
         /// <summary>Automatically handle the hi-hat pedal in native Elite gameplay; defaults to enabled.</summary>
-        public bool AutoHiHatPedal = true;
+        public bool AutoHiHatPedal;
 
         /// <summary>Remove playable hi-hat pedal notes from native Elite gameplay.</summary>
         public bool NoHiHatPedal;

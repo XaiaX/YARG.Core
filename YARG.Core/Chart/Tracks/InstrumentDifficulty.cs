@@ -15,6 +15,9 @@ namespace YARG.Core.Chart
         public Instrument Instrument { get; }
         public Difficulty Difficulty { get; }
 
+        // Source selection survives Beginner's deliberate removal of per-note provenance.
+        internal bool IsEliteDrumDownchart { get; set; }
+
         public List<TNote>      Notes            { get; } = new();
         public List<Phrase>     Phrases          { get; } = new();
         public List<TextEvent>  TextEvents       { get; } = new();
@@ -133,6 +136,7 @@ namespace YARG.Core.Chart
             EliteDrumNativeAuthoredLaneRecords = new List<EliteDrumNativeAuthoredLaneRecord>(
                 other.EliteDrumNativeAuthoredLaneRecords).AsReadOnly();
             NativeElitePedalsFiltered = other.NativeElitePedalsFiltered;
+            IsEliteDrumDownchart = other.IsEliteDrumDownchart;
             EliteCymbalLaneRouting = other.EliteCymbalLaneRouting;
         }
 

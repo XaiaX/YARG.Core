@@ -33,10 +33,11 @@ namespace YARG.Core.Chart
             Action<InstrumentDifficulty<EliteDrumNote>>? pureEliteModifiers = null,
             byte classicArticulationRuleset = DrumsEngineParameters.CURRENT_CLASSIC_ARTICULATIONS,
             EliteDrumsLayoutPreset? eliteCymbalLayout = null,
-            byte eliteCymbalMergePolicy = EliteDrumsCymbalProjection.CURRENT_POLICY)
+            byte eliteCymbalMergePolicy = EliteDrumsCymbalProjection.CURRENT_POLICY,
+            bool correctedDrumStemRouting = true)
         {
             var selected = Prepare(chart, playback, pureClassicModifiers, pureEliteModifiers, classicArticulationRuleset,
-                eliteCymbalLayout, eliteCymbalMergePolicy);
+                eliteCymbalLayout, eliteCymbalMergePolicy, correctedDrumStemRouting);
             bool contributes = false;
             if (playback.ExtraKickPolicy == DrumExtraKickPolicy.Include)
             {
@@ -45,7 +46,7 @@ namespace YARG.Core.Chart
                     playback.BaseDifficulty, playback.SourceDifficulty, source!.Facts.KickPolicy(false),
                     false, playback.ScoreCategory, playback.PolicyVersion);
                 var baseline = Prepare(chart, disabled, pureClassicModifiers, pureEliteModifiers, classicArticulationRuleset,
-                    eliteCymbalLayout, eliteCymbalMergePolicy);
+                    eliteCymbalLayout, eliteCymbalMergePolicy, correctedDrumStemRouting);
                 contributes = CountScoringUnits(selected, classicArticulationRuleset, kickOnly: true) > CountScoringUnits(baseline, classicArticulationRuleset, kickOnly: true);
             }
             selected.ScoreIdentity = new DrumScoreIdentity(playback.BaseDifficulty, contributes, playback.ScoreCategory);
@@ -89,7 +90,8 @@ namespace YARG.Core.Chart
             Action<InstrumentDifficulty<EliteDrumNote>>? eliteModifiers = null,
             byte classicArticulationRuleset = DrumsEngineParameters.CURRENT_CLASSIC_ARTICULATIONS,
             EliteDrumsLayoutPreset? eliteCymbalLayout = null,
-            byte eliteCymbalMergePolicy = EliteDrumsCymbalProjection.CURRENT_POLICY)
+            byte eliteCymbalMergePolicy = EliteDrumsCymbalProjection.CURRENT_POLICY,
+            bool correctedDrumStemRouting = true)
         {
             if (classicArticulationRuleset > DrumsEngineParameters.CURRENT_CLASSIC_ARTICULATIONS)
                 throw new InvalidDataException($"Unsupported classic drum articulation ruleset: {classicArticulationRuleset}");
@@ -111,13 +113,15 @@ namespace YARG.Core.Chart
                     return new EliteDrumNote((EliteDrumPad)n.Pad, n.Dynamics, n.HatState, n.HatPedalType,
                         flam, n.DrumFlags, n.Flags, n.ChannelFlag, n.Time, n.Tick,
                         playback.ExtraKickPolicy == DrumExtraKickPolicy.NormalizeExtraOnly ? false : n.IsDoubleKick,
-                        n.SourceDefinition, n.IsFlatFlam, simplify && source.PairedKickTicks.Contains(n.Tick) ? false : n.IsAuthoredFlam);
+                        n.SourceDefinition, n.IsFlatFlam, simplify && source.PairedKickTicks.Contains(n.Tick) ? false : n.IsAuthoredFlam,
+                        drumStem: n.Stem);
                 });
                 Rebuild(elite);
                 if (playback.RequestedOutput == Instrument.EliteDrums)
                     return FinishElite(elite, beginner, chart, eliteModifiers, eliteCymbalLayout, eliteCymbalMergePolicy);
                 var classic = MoonSongLoader.ConvertPlaybackElite(elite, playback.RequestedOutput, chart.Resolution,
-                    classicArticulationRuleset != DrumsEngineParameters.LEGACY_CLASSIC_ARTICULATIONS);
+                    classicArticulationRuleset != DrumsEngineParameters.LEGACY_CLASSIC_ARTICULATIONS,
+                    correctedDrumStemRouting);
                 foreach (var note in classic.Notes.SelectMany(n => n.ChildNotes.Prepend(n)))
                     note.Time = chart.SyncTrack.TickToTime(note.Tick);
                 return FinishClassic(classic, beginner, chart, classicModifiers, classicArticulationRuleset);
@@ -238,27 +242,35 @@ namespace YARG.Core.Chart
         /// tracks are rebuilt from authored Elite data, retaining historical collision policy.
         /// </summary>
         public static InstrumentDifficulty<DrumNote> PrepareClassicRuleset(SongChart chart,
-            InstrumentDifficulty<DrumNote> selected, byte ruleset)
+            InstrumentDifficulty<DrumNote> selected, byte ruleset, bool correctedDrumStemRouting = true)
         {
             if (ruleset > DrumsEngineParameters.CURRENT_CLASSIC_ARTICULATIONS)
                 throw new InvalidDataException($"Unsupported classic drum articulation ruleset: {ruleset}");
             var result = selected.Clone();
-            if (ruleset == DrumsEngineParameters.LEGACY_CLASSIC_ARTICULATIONS &&
-                selected.Notes.SelectMany(n => n.ChildNotes.Prepend(n)).Any(n => n.ConversionOrigin is not null))
+            if ((ruleset == DrumsEngineParameters.LEGACY_CLASSIC_ARTICULATIONS || !correctedDrumStemRouting) &&
+                (selected.IsEliteDrumDownchart ||
+                    selected.Notes.SelectMany(n => n.ChildNotes.Prepend(n)).Any(n => n.ConversionOrigin is not null)))
             {
-                var tier = selected.Difficulty == Difficulty.ExpertPlus ? Difficulty.Expert : selected.Difficulty;
+                bool beginner = selected.Difficulty == Difficulty.Beginner ||
+                    selected.Notes.All(n => n.Pad == (int)FourLaneDrumPad.Wildcard);
+                var tier = beginner ? Difficulty.Easy :
+                    selected.Difficulty == Difficulty.ExpertPlus ? Difficulty.Expert : selected.Difficulty;
                 if (!chart.AuthoredDrumSources.TryGetTier(DrumSourceFormat.Elite, tier, out var source))
                     throw new InvalidDataException("Historical generated drums require their authored Elite source.");
                 var elite = source!.CloneEliteDifficulty();
                 ApplyEliteExtraKickRuleset(elite, ruleset);
                 if (selected.Difficulty != Difficulty.ExpertPlus)
                     Filter(elite, n => !n.IsDoubleKick, n => n);
-                result = MoonSongLoader.ConvertPlaybackElite(elite, selected.Instrument, chart.Resolution, false);
+                result = MoonSongLoader.ConvertPlaybackElite(elite, selected.Instrument, chart.Resolution,
+                    ruleset != DrumsEngineParameters.LEGACY_CLASSIC_ARTICULATIONS, correctedDrumStemRouting);
+                if (beginner)
+                    result = MoonSongLoader.ConvertPlaybackClassic(result, result.Instrument, true, chart.Resolution);
                 if (result.Difficulty != selected.Difficulty)
                 {
                     var retagged = new InstrumentDifficulty<DrumNote>(result.Instrument, selected.Difficulty,
                         result.Notes, result.Phrases, result.TextEvents);
                     retagged.RangeShiftEvents.AddRange(result.RangeShiftEvents);
+                    retagged.IsEliteDrumDownchart = result.IsEliteDrumDownchart;
                     retagged.SetEliteDrumVisualDescriptors(result.EliteDrumVisualDescriptors);
                     retagged.SetEliteDrumAuthoredLanePhraseRecords(result.EliteDrumAuthoredLanePhraseRecords);
                     result = retagged;

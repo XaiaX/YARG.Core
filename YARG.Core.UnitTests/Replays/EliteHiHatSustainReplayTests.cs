@@ -73,7 +73,7 @@ public sealed class EliteHiHatSustainReplayTests
         using var memory = new MemoryStream();
         using var writer = new BinaryWriter(memory);
         NativeEliteReplayFixture.Parameters().Serialize(writer);
-        memory.SetLength(memory.Length - 5);
+        memory.SetLength(memory.Length - 6); // Remove drum parameters added after v25, including v32 routing policy.
         memory.Position = memory.Length;
         writer.Write(0x12345678);
         using var array = FixedArray<byte>.Alloc((int)memory.Length);
@@ -81,6 +81,7 @@ public sealed class EliteHiHatSustainReplayTests
         var stream = new FixedArrayStream(array);
         var read = new DrumsEngineParameters(ref stream, 25);
         Assert.That(read.EliteHiHatSustains, Is.Zero);
+        Assert.That(read.CorrectedDrumStemRouting, Is.False);
         Assert.That(stream.Read<int>(Endianness.Little), Is.EqualTo(0x12345678));
     }
 

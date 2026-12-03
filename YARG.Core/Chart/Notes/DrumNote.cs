@@ -13,7 +13,7 @@ namespace YARG.Core.Chart
         public bool IsDoubleKick { get; }
 
         public DrumNoteType Type { get; set; }
-        public DrumStem Stem { get; }
+        public DrumStem Stem { get; private set; }
 
         private int _padMask;
 
@@ -48,6 +48,13 @@ namespace YARG.Core.Chart
         public EliteDrumConversionOrigin? ConversionOrigin { get; private set; }
 
         public bool IsStarPowerActivator => (DrumFlags & DrumNoteFlags.StarPowerActivator) != 0;
+
+        internal DrumNote WithStem(DrumStem stem)
+        {
+            var clone = Clone();
+            clone.Stem = stem;
+            return clone;
+        }
 
         internal DrumNote WithConversionOrigin(EliteDrumConversionOrigin origin)
         {

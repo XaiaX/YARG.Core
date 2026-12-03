@@ -18,19 +18,34 @@ namespace YARG.Core.Song
         public static readonly string[] SupportedStems = { "song", "guitar", "bass", "rhythm", "keys", "vocals", "vocals_1", "vocals_2", "drums", "drums_1", "drums_2", "drums_3", "drums_4", "crowd", };
         public static readonly string[] SupportedFormats = { ".opus", ".ogg", ".mp3", ".wav", ".aiff", };
         private static readonly HashSet<string> SupportedAudioFiles = new();
+        private static readonly HashSet<string> NumberedDrumFiles = new(StringComparer.OrdinalIgnoreCase);
 
         static IniAudio()
         {
             foreach (string stem in SupportedStems)
                 foreach (string format in SupportedFormats)
             {
-                SupportedAudioFiles.Add(stem + format);
+                string filename = stem + format;
+                SupportedAudioFiles.Add(filename);
+                if (stem.StartsWith("drums_", StringComparison.Ordinal))
+                    NumberedDrumFiles.Add(filename);
             }
         }
 
         public static bool IsAudioFile(string file)
         {
             return SupportedAudioFiles.Contains(file);
+        }
+
+        internal static bool HasNumberedDrums(IEnumerable<string> files)
+        {
+            // File presence defines the kit configuration independently of ignored roles or decoder success.
+            foreach (string file in files)
+            {
+                if (NumberedDrumFiles.Contains(file))
+                    return true;
+            }
+            return false;
         }
     }
 

@@ -18,6 +18,8 @@ namespace YARG.Core.Engine.Drums
         public readonly byte ClassicArticulationRuleset;
         /// <summary>Recorded cymbal target and input-alias policy; independent of display preferences.</summary>
         public readonly byte EliteCymbalMergePolicy;
+        /// <summary>Selects corrected generated disco geometry; old recordings retain their historical conversion.</summary>
+        public readonly bool CorrectedDrumStemRouting;
         public const byte ELITE_FILL_RULESET_V1 = 1;
         public const float DEFAULT_ENTRY_GRACE_MULTIPLIER = 2f;
         public const double DEFAULT_HI_HAT_CLOSURE_WINDOW = .030;
@@ -74,7 +76,8 @@ namespace YARG.Core.Engine.Drums
             byte classicArticulationRuleset = CURRENT_CLASSIC_ARTICULATIONS,
             byte eliteCymbalMergePolicy = EliteDrumsCymbalProjection.CURRENT_POLICY,
             byte eliteHiHatSustains = 2, bool lenientHiHatArticulation = false, bool alternateGhostScoring = false,
-            NativeLaneRules laneRules = NativeLaneRules.ProtectPlayableInterval, bool stompSatisfiesSplash = true)
+            NativeLaneRules laneRules = NativeLaneRules.ProtectPlayableInterval, bool stompSatisfiesSplash = true,
+            bool correctedDrumStemRouting = true)
             : base(hitWindow, maxMultiplier, 0, 0, starMultiplierThresholds, soloBonusStarMultiplierThresholds, enableLanes)
         {
             EliteHiHatSustains = eliteHiHatSustains;
@@ -89,6 +92,7 @@ namespace YARG.Core.Engine.Drums
             LenientHiHatArticulation = lenientHiHatArticulation;
             AlternateGhostScoring = alternateGhostScoring;
             StompSatisfiesSplash = stompSatisfiesSplash;
+            CorrectedDrumStemRouting = correctedDrumStemRouting;
             LaneRules = laneRules;
             if (LaneRules > NativeLaneRules.ProtectPlayableInterval)
                 throw new ArgumentOutOfRangeException(nameof(laneRules));
@@ -159,6 +163,7 @@ namespace YARG.Core.Engine.Drums
                 LaneRules = NativeLaneRules.AllowLateEntry;
             }
             StompSatisfiesSplash = version >= ReplayIO.HI_HAT_PEDAL_HIT_MIN && stream.ReadBoolean();
+            CorrectedDrumStemRouting = version >= ReplayIO.CORRECTED_DRUM_STEM_ROUTING_MIN && stream.ReadBoolean();
         }
 
         public override void Serialize(BinaryWriter writer)
@@ -180,6 +185,7 @@ namespace YARG.Core.Engine.Drums
             writer.Write(AlternateGhostScoring);
             writer.Write((byte) LaneRules);
             writer.Write(StompSatisfiesSplash);
+            writer.Write(CorrectedDrumStemRouting);
         }
 
         private void ValidateClassicArticulations()

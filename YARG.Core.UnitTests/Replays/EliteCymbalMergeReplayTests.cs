@@ -152,7 +152,7 @@ public sealed class EliteCymbalMergeReplayTests
         using var memory = new MemoryStream();
         using var writer = new BinaryWriter(memory);
         parameters.Serialize(writer);
-        memory.SetLength(memory.Length - 6); // Remove drum parameters added after v24.
+        memory.SetLength(memory.Length - 7); // Remove drum parameters added after v24, including v32 routing policy.
         memory.Position = memory.Length;
         writer.Write(0x12345678);
         var bytes = memory.ToArray();
@@ -162,6 +162,7 @@ public sealed class EliteCymbalMergeReplayTests
         var read = new DrumsEngineParameters(ref stream, 24);
         Assert.That(read.EliteCymbalMergePolicy, Is.Zero);
         Assert.That(read.ClassicArticulationRuleset, Is.EqualTo(2));
+        Assert.That(read.CorrectedDrumStemRouting, Is.False);
         Assert.That(stream.Read<int>(Endianness.Little), Is.EqualTo(0x12345678));
     }
 

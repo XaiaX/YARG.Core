@@ -69,7 +69,8 @@ namespace YARG.Core.Chart
                         original.ChannelFlag, original.Time, original.Tick, original.IsDoubleKick,
                         original.SourceDefinition, original.IsFlatFlam, original.IsAuthoredFlam,
                         original.OriginalPad, expanded,
-                        policy == UNORDERED_POLICY && !expanded ? original.OriginalPad : target, original.SourceDefinitions);
+                        policy == UNORDERED_POLICY && !expanded ? original.OriginalPad : target, original.SourceDefinitions,
+                        drumStem: original.Stem);
                     if (parent is null) parent = note;
                     else parent.AddChildNote(note);
                 }

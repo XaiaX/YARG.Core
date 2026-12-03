@@ -42,6 +42,7 @@ namespace YARG.Core.Song
             }
             var addedCleanStems = new HashSet<SongStem>();
             var subFiles = GetSubFiles();
+            bool hasNumberedDrums = IniAudio.HasNumberedDrums(subFiles.Keys);
             if (enableCensoring)
             {
                 foreach (var stem in IniAudio.SupportedCleanStems)
@@ -64,7 +65,8 @@ namespace YARG.Core.Song
             {
                 var stemEnum = AudioHelpers.SupportedStems[stem];
 
-                if (ignoreStems.Contains(stemEnum) || addedCleanStems.Contains(stemEnum))
+                if (ignoreStems.Contains(stemEnum) || addedCleanStems.Contains(stemEnum) ||
+                    stem == "drums" && hasNumberedDrums)
                 {
                     continue;
                 }

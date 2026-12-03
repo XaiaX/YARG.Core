@@ -43,7 +43,8 @@ namespace YARG.Core.Replays
         /// Replays written by the YOLO line at its forked versions 15-17 are not readable;
         /// they are rejected by deserialization validation rather than a version gate.
         /// </remarks>
-        public static readonly (int OLD_MIN, int METADATA_MIN, int DATA_MIN, int CURRENT) REPLAY_VERSIONS = (4, 6, 9, 31);
+        public static readonly (int OLD_MIN, int METADATA_MIN, int DATA_MIN, int CURRENT) REPLAY_VERSIONS = (4, 6, 9, 32);
+        public const int CORRECTED_DRUM_STEM_ROUTING_MIN = 32;
         public const int HI_HAT_PEDAL_HIT_MIN = 31;
         public const int PLAYABLE_LANE_PROTECTION_MIN = 30;
         public const int LATE_DRUM_LANE_ENTRY_MIN = 29;
@@ -66,7 +67,8 @@ namespace YARG.Core.Replays
         // V2 adds optional kick-flam scoring and removes classic kick velocity obligations.
         // v25 freezes merged-cymbal playable targets and equivalent physical inputs.
         // v31 freezes pedal closures satisfying either stomp or splash gems.
-        private const int ENGINE_VERSION = 16;
+        // v32 freezes corrected stem routing and generated Elite disco conversion.
+        private const int ENGINE_VERSION = 17;
 
         public static (ReplayReadResult Result, ReplayInfo Info, ReplayData Data) TryDeserialize(string path, ReplayReadOptions replayOptions)
         {

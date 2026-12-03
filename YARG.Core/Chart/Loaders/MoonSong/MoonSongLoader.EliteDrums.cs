@@ -100,7 +100,7 @@ namespace YARG.Core.Chart
         {
             if (TextEvents.TryParseEliteDrumsSnareStemEvent(text.text, out var setting, out var difficulty))
             {
-                // Handle [snare_stem <pad> <diff?>] event
+                // Retained TextEvents drive downchart routing. Native Elite keeps physical kit stems.
                 return;
             }
 

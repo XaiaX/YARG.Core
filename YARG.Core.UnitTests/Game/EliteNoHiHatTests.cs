@@ -39,7 +39,9 @@ public sealed class EliteNoHiHatTests
         Assert.That(fallbackExcusable & Modifier.NoHiHat, Is.EqualTo(Modifier.None));
         var profile = Profile();
         Assert.That(profile.IsNativeEliteDrums, Is.True);
-        Assert.That(profile.AutoHiHatPedal, Is.True);
+        Assert.That(profile.AutoHiHatPedal, Is.False);
+        Assert.That(profile.EffectiveAutoHiHatPedal, Is.False);
+        profile.AutoHiHatPedal = true;
         Assert.That(profile.NoHiHatPedal, Is.False);
         Assert.That(profile.EffectiveAutoHiHatPedal, Is.True);
         profile.NoHiHatPedal = true;
