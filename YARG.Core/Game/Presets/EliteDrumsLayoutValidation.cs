@@ -117,9 +117,9 @@ namespace YARG.Core.Game
                 if (!valid) errors.Add($"Slot {i} has invalid or duplicate assignments.");
             }
             if (!(kick == 0 && kick1 == 0 && kick2 == 0 || kick == 1 && kick1 == 0 && kick2 == 0 ||
-                  kick == 0 && kick1 == 1 && kick2 == 1)) errors.Add("Kick slots must be absent, combined, or one complete split pair.");
+                  kick == 0 && kick1 == 1 && kick2 <= 1)) errors.Add("Kick slots must be absent, combined, or one complete split pair.");
             bool structural = errors.Count == 0;
-            bool complete = structural && EliteDrumsLayoutSources.All.All(assigned.Contains);
+            bool complete = structural && kick1 == kick2 && EliteDrumsLayoutSources.All.All(assigned.Contains);
             return new EliteDrumsLayoutValidation(structural, complete, structural && complete && supported, errors);
 
             bool Add(string id, bool drum)

@@ -129,6 +129,7 @@ public class EliteDrumsColorProfileTests
         var source = new ColorProfile("source") { Version = 1 };
         SetDistinctColors(source.EliteDrums);
         source.ProKeys.BlackNote = Color.Pink;
+        source.EliteDrums.KickBeamColorLift = 20f;
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream, Encoding.UTF8, true);
         source.Serialize(writer);
@@ -136,7 +137,7 @@ public class EliteDrumsColorProfileTests
         writer.Write(0x12345678);
         stream.Position = 0;
         using var reader = new BinaryReader(stream, Encoding.UTF8, true);
-        Assert.That(reader.ReadInt32(), Is.EqualTo(5));
+        Assert.That(reader.ReadInt32(), Is.EqualTo(6));
         Assert.That(reader.ReadString(), Is.EqualTo(source.Name));
         var classic = new ColorProfile("classic");
         classic.FiveFretGuitar.Deserialize(reader, 3);
@@ -145,11 +146,12 @@ public class EliteDrumsColorProfileTests
         classic.FiveLaneDrums.Deserialize(reader, 3);
         classic.ProKeys.Deserialize(reader, 3);
         Assert.That(classic.ProKeys.BlackNote.ToArgb(), Is.EqualTo(Color.Pink.ToArgb()));
-        Assert.That(end - stream.Position, Is.EqualTo(ColorFields.Length * sizeof(int)));
+        Assert.That(end - stream.Position, Is.EqualTo(ColorFields.Length * sizeof(int) + sizeof(float)));
         stream.Position = 0;
         var restored = new ColorProfile("restored");
         restored.Deserialize(reader);
         AssertColors(restored.EliteDrums, source.EliteDrums);
+        Assert.That(restored.EliteDrums.KickBeamColorLift, Is.EqualTo(20f));
         Assert.That(stream.Position, Is.EqualTo(end));
         Assert.That(reader.ReadInt32(), Is.EqualTo(0x12345678));
     }
@@ -172,7 +174,7 @@ public class EliteDrumsColorProfileTests
         using var elite = new MemoryStream();
         using (var eliteWriter = new BinaryWriter(elite, Encoding.UTF8, true))
             source.EliteDrums.Serialize(eliteWriter);
-        writer.Write(elite.ToArray(), 0, (int) elite.Length - (32 + 20) * sizeof(int));
+        writer.Write(elite.ToArray(), 0, (int) elite.Length - (32 + 20) * sizeof(int) - sizeof(float));
         long boundary = stream.Position;
         writer.Write(0x12345678);
         stream.Position = 0;
@@ -193,6 +195,7 @@ public class EliteDrumsColorProfileTests
     {
         var source = new ColorProfile("legacy");
         source.ProKeys.BlackNote = Color.Pink;
+        source.EliteDrums.KickBeamColorLift = 20f;
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream, Encoding.UTF8, true);
         writer.Write(version);
@@ -218,7 +221,7 @@ public class EliteDrumsColorProfileTests
         restored.Serialize(upgradedWriter);
         upgraded.Position = 0;
         using var upgradedReader = new BinaryReader(upgraded);
-        Assert.That(upgradedReader.ReadInt32(), Is.EqualTo(5));
+        Assert.That(upgradedReader.ReadInt32(), Is.EqualTo(6));
     }
 
     // V1 lacked only these known V2 tails; preserve the original section order and ProKeys boundary.

@@ -1,6 +1,7 @@
 using System.Drawing;
 using System.IO;
 using YARG.Core.Extensions;
+using YARG.Core.Game.Settings;
 using YARG.Core.Utility;
 
 namespace YARG.Core.Game
@@ -22,6 +23,10 @@ namespace YARG.Core.Game
             public Color Tom1Note = DefaultBlue;
             public Color Tom2Note = DefaultOrange;
             public Color Tom3Note = DefaultGreen;
+            [SettingType(SettingType.Slider)]
+            [SettingRange(0f, 100f)]
+            public float KickBeamColorLift = 100f;
+
             public Color KickNote = DefaultPurple;
             public Color DoubleKickNote = DefaultSilver;
             public Color KickFlamNote = DefaultSilver;
@@ -162,6 +167,7 @@ namespace YARG.Core.Game
                 writer.Write(Miss); writer.Write(Metal); writer.Write(MetalStarPower);
                 SerializeInputColors(writer);
                 SerializeSlotColors(writer);
+                writer.Write(KickBeamColorLift);
             }
 
             public void Deserialize(BinaryReader reader, int version = 0)
@@ -187,6 +193,7 @@ namespace YARG.Core.Game
                 else MigrateInputColors();
                 if (version >= 5) DeserializeSlotColors(reader);
                 else MigrateSlotColors();
+                KickBeamColorLift = version >= 6 ? reader.ReadSingle() : 100f;
             }
         }
     }

@@ -29,7 +29,7 @@ namespace YARG.Core.Game
             Prepare(preset, column);
             var choices = new System.Collections.Generic.List<EliteDrumsLayoutSlotKind> { EliteDrumsLayoutSlotKind.Kick };
             var current = preset.Slots[column].Kind;
-            if (current == EliteDrumsLayoutSlotKind.Kick2 ||
+            if (!preset.Slots.Any(slot => IsKick(slot.Kind)) || current == EliteDrumsLayoutSlotKind.Kick || current == EliteDrumsLayoutSlotKind.Kick2 ||
                 (current != EliteDrumsLayoutSlotKind.Kick1 && preset.Slots.Where((slot, index) => index != column)
                     .Any(slot => slot.Kind == EliteDrumsLayoutSlotKind.Kick2)))
                 choices.Add(EliteDrumsLayoutSlotKind.Kick1);
@@ -44,7 +44,7 @@ namespace YARG.Core.Game
         {
             var copy = Prepare(preset, column);
             copy.Slots[column] = new EliteDrumsLayoutSlot();
-            NormalizeKicks(copy);
+            if (preset.Slots.Any(slot => slot.Kind == EliteDrumsLayoutSlotKind.Kick2)) NormalizeKicks(copy);
             CleanMerges(copy);
             return copy;
         }
@@ -98,7 +98,7 @@ namespace YARG.Core.Game
                     Sources = (string[])sources.Clone(), PrimarySource = selectedPair!.PrimarySource };
                 copy.Merges = copy.Merges.Where(existing => existing.EffectiveId != effectiveId).Concat(new[] { merge }).ToArray();
             }
-            NormalizeKicks(copy);
+            if (preset.Slots.Any(slot => slot.Kind == EliteDrumsLayoutSlotKind.Kick2)) NormalizeKicks(copy);
             CleanMerges(copy);
             return copy;
         }
@@ -124,7 +124,7 @@ namespace YARG.Core.Game
                         EliteDrumsLayoutSlotKind.Kick2 : EliteDrumsLayoutSlotKind.Kick1);
                     copy.Slots[column] = EliteDrumsLayoutSlot.Exclusive(kind);
                 }
-                else copy.Slots[column] = EliteDrumsLayoutSlot.Exclusive(EliteDrumsLayoutSlotKind.Kick);
+                else copy.Slots[column] = EliteDrumsLayoutSlot.Exclusive(kind == EliteDrumsLayoutSlotKind.Kick1 ? kind : EliteDrumsLayoutSlotKind.Kick);
             }
             CleanMerges(copy);
             return copy;
@@ -149,7 +149,7 @@ namespace YARG.Core.Game
             }
             copy.Slots[from] = new EliteDrumsLayoutSlot();
             copy.Slots[to] = source;
-            NormalizeKicks(copy);
+            if (preset.Slots.Any(slot => slot.Kind == EliteDrumsLayoutSlotKind.Kick2)) NormalizeKicks(copy);
             CleanMerges(copy);
             return copy;
         }

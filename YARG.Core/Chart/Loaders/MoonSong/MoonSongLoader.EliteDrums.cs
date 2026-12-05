@@ -50,7 +50,7 @@ namespace YARG.Core.Chart
                 if (!EliteDrumNativeAuthoredLaneRecord.TryGetNativePad(phrase.Type, out var pad)) continue;
                 bool inclusive = EliteDrumNativeAuthoredLaneRecord.IncludesEnd(phrase, chart.Phrases);
                 var sources = chart.Notes.SelectMany(note => note.ChildNotes.Prepend(note))
-                    .Where(note => note.Pad == (int) pad && note.Tick >= phrase.Tick && (note.Tick < phrase.TickEnd || inclusive && note.Tick == phrase.TickEnd))
+                    .Where(note => !note.IsInvisibleTerminator && note.Pad == (int) pad && note.Tick >= phrase.Tick && (note.Tick < phrase.TickEnd || inclusive && note.Tick == phrase.TickEnd))
                     .Select(note => note.SourceDefinition).OfType<EliteDrumSourceDefinition>();
                 records.Add(new EliteDrumNativeAuthoredLaneRecord(index, phrase.Type,
                     phrase.Tick, phrase.TickEnd, sources, inclusive));

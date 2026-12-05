@@ -219,7 +219,12 @@ namespace YARG.Core.UnitTests.Game
             Assert.That(EliteDrumsLayoutEditor.GetUnassigned(after), Is.EqualTo(new[] { "tom1" }));
             Assert.Throws<ArgumentException>(() => EliteDrumsLayoutEditor.Place(before, 8, "snare+tom1"));
             Assert.That(before.Merges, Is.Empty);
-            Assert.That(EliteDrumsLayoutEditor.GetKickChoices(before, 8), Is.EqualTo(new[] { EliteDrumsLayoutSlotKind.Kick }));
+            Assert.That(EliteDrumsLayoutEditor.GetKickChoices(before, 8), Is.EqualTo(new[] { EliteDrumsLayoutSlotKind.Kick, EliteDrumsLayoutSlotKind.Kick1 }));
+            var first = EliteDrumsLayoutEditor.PlaceKick(before, 8, EliteDrumsLayoutSlotKind.Kick1);
+            Assert.That(EliteDrumsLayoutValidator.Validate(first).IsComplete, Is.False);
+            Assert.That(EliteDrumsLayoutEditor.GetKickChoices(first, 9), Does.Contain(EliteDrumsLayoutSlotKind.Kick2));
+            var pair = EliteDrumsLayoutEditor.PlaceKick(first, 9, EliteDrumsLayoutSlotKind.Kick2);
+            Assert.That(EliteDrumsLayoutValidator.Validate(pair).IsRuntimeSupported, Is.True);
             var combined = EliteDrumsLayoutEditor.PlaceKick(before, 8, EliteDrumsLayoutSlotKind.Kick);
             Assert.That(EliteDrumsLayoutEditor.GetKickChoices(combined, 9), Does.Contain(EliteDrumsLayoutSlotKind.Kick2));
             Assert.That(EliteDrumsLayoutEditor.GetKickChoices(combined, 8), Does.Not.Contain(EliteDrumsLayoutSlotKind.Kick2));
@@ -330,7 +335,7 @@ namespace YARG.Core.UnitTests.Game
         public void MalformedKickConfigurationsAreRejected()
         {
             foreach (var kinds in new[] {
-                new[] { EliteDrumsLayoutSlotKind.Kick1 }, new[] { EliteDrumsLayoutSlotKind.Kick2 },
+                new[] { EliteDrumsLayoutSlotKind.Kick2 },
                 new[] { EliteDrumsLayoutSlotKind.Kick, EliteDrumsLayoutSlotKind.Kick },
                 new[] { EliteDrumsLayoutSlotKind.Kick1, EliteDrumsLayoutSlotKind.Kick1 },
                 new[] { EliteDrumsLayoutSlotKind.Kick, EliteDrumsLayoutSlotKind.Kick1, EliteDrumsLayoutSlotKind.Kick2 } })

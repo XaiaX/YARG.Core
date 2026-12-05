@@ -218,6 +218,9 @@ namespace YARG.Core.Game
         public bool HideHiHatSustains;
         public bool ConnectSequentialOpenHats = true;
         public bool StandingHiHatRings;
+        public bool UseSplashColorForPedalLanes = true;
+        public bool ShowStompLeadIns = true;
+        public bool RoundedHiHatRings;
         private int _hiHatWaveSubdivision = 16;
         public int HiHatWaveSubdivision
         {
