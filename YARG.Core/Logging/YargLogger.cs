@@ -12,8 +12,9 @@ namespace YARG.Core.Logging
 
         private static readonly List<BaseYargLogListener> Listeners = new();
 
-        // Queue for log items. Maybe we should use a concurrent queue? Depends on how many threads will log at the same time
-        private static readonly Queue<LogItem> LogQueue = new();
+        private static readonly object QueueLock = new();
+        private static Queue<LogItem> _pending = new();
+        private static Queue<LogItem> _batch = new();
 
         /// <summary>
         /// The minimum level required for a <see cref="LogItem"/> to be logged.
@@ -22,7 +23,8 @@ namespace YARG.Core.Logging
 
         private static Utf16ValueStringBuilder _logBuilder;
 
-        private static bool _isLoggingEnabled = true;
+        private static bool _isWriting;
+        private static volatile bool _isLoggingEnabled = true;
 
         static YargLogger()
         {
@@ -76,7 +78,10 @@ namespace YARG.Core.Logging
         /// </remarks>
         public static void KillLogger()
         {
-            _isLoggingEnabled = false;
+            lock (QueueLock)
+            {
+                _isLoggingEnabled = false;
+            }
             FlushLogQueue();
 
             // Dispose of all listeners
@@ -92,9 +97,8 @@ namespace YARG.Core.Logging
 
         private static void LogOutputter()
         {
-            // Keep thread running until logging is disabled and the queue is empty
-            // In the event logging is disabled, we still want to process all remaining log items
-            while (_isLoggingEnabled || LogQueue.Count > 0)
+            // KillLogger drains any remaining messages after closing admission.
+            while (_isLoggingEnabled)
             {
                 FlushLogQueue();
 
@@ -105,17 +109,38 @@ namespace YARG.Core.Logging
 
         public static void FlushLogQueue()
         {
-            lock (LogQueue)
+            lock (Listeners)
             {
-                lock (Listeners)
+                // An explicit flush can also be called from inside a listener.
+                if (_isWriting)
                 {
-                    while (LogQueue.TryDequeue(out var item))
+                    return;
+                }
+
+                lock (QueueLock)
+                {
+                    if (_pending.Count == 0)
+                    {
+                        return;
+                    }
+
+                    (_batch, _pending) = (_pending, _batch);
+                }
+
+                _isWriting = true;
+                try
+                {
+                    while (_batch.TryDequeue(out var item))
                     {
                         using (item)
                         {
                             WriteLogItemToListeners(item);
                         }
                     }
+                }
+                finally
+                {
+                    _isWriting = false;
                 }
             }
         }
@@ -161,24 +186,22 @@ namespace YARG.Core.Logging
 
         private static void AddLogItemToQueue(LogLevel level, string source, int line, string method, LogItem item)
         {
-            // If logging is disabled, don't queue anymore log items
-            // This will usually happen when the application is shutting down
-            if (!_isLoggingEnabled)
-            {
-                return;
-            }
-
             item.Level = level;
             item.Source = source;
             item.Method = method;
             item.Line = line;
             item.Time = DateTime.Now;
 
-            // Lock while enqueuing. This prevents the log outputter from processing the queue while we're adding to it
-            lock (LogQueue)
+            lock (QueueLock)
             {
-                LogQueue.Enqueue(item);
+                if (_isLoggingEnabled)
+                {
+                    _pending.Enqueue(item);
+                    return;
+                }
             }
+
+            item.Dispose();
         }
     }
 }
