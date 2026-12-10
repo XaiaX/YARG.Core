@@ -103,7 +103,7 @@ public class EliteDrumsSlotColorTests
         var result = new ColorProfile("read");
         using var reader = new BinaryReader(stream);
         result.Deserialize(reader);
-        Assert.That(result.Version, Is.EqualTo(6));
+        Assert.That(result.Version, Is.EqualTo(source.Version));
         Assert.That(result.EliteDrums.GetSlotFretColor(5).ToArgb(), Is.EqualTo(Color.Aqua.ToArgb()));
         Assert.That(result.EliteDrums.GetSlotFretInnerColor(9).ToArgb(), Is.EqualTo(Color.Pink.ToArgb()));
         Assert.That(stream.Position, Is.EqualTo(stream.Length));

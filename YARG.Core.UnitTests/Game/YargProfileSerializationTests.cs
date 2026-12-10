@@ -154,6 +154,23 @@ public sealed class YargProfileSerializationTests
         Assert.That(saved.FretGradient, Is.EqualTo(mode));
     }
 
+    [TestCase(false, EliteMarkerFrequency.DuringExpansion)]
+    [TestCase(true, EliteMarkerFrequency.Always)]
+    public void EliteMarkerFrequencyMigratesWithoutChangingOtherInstruments(bool legacy, EliteMarkerFrequency expected)
+    {
+        var profile = JsonConvert.DeserializeObject<YargProfile>(legacy
+            ? "{\"AlwaysShowFretDots\":true}" : "{\"AlwaysShowFretDots\":false}")!;
+        Assert.That(profile.MarkerFrequency, Is.EqualTo(expected));
+        profile.MarkerFrequency = EliteMarkerFrequency.Never;
+        profile.EliteRows = EliteRowArrangement.ThinBands;
+        profile.MoveThinBands = true;
+        var saved = JsonConvert.DeserializeObject<YargProfile>(JsonConvert.SerializeObject(profile))!;
+        Assert.That(saved.MarkerFrequency, Is.EqualTo(EliteMarkerFrequency.Never));
+        Assert.That(saved.AlwaysShowFretDots, Is.EqualTo(legacy));
+        Assert.That(saved.EliteRows, Is.EqualTo(EliteRowArrangement.ThinBands));
+        Assert.That(saved.MoveThinBands, Is.True);
+    }
+
     [Test]
     public void DotSettingsSurviveTheInitialProfileSaveBeforeGlobalSettingsLoad()
     {

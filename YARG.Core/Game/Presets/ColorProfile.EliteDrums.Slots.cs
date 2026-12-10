@@ -110,6 +110,14 @@ namespace YARG.Core.Game
 
             internal void MigrateMissingJsonColors(JObject json)
             {
+                if (json.GetValue("KickBeamColorLift", StringComparison.OrdinalIgnoreCase) is JToken oldLift &&
+                    json.GetValue(nameof(NormalKickGlow), StringComparison.OrdinalIgnoreCase) == null &&
+                    json.GetValue(nameof(StarPowerKickGlow), StringComparison.OrdinalIgnoreCase) == null)
+                    LoadLegacyKickGlow(oldLift.Value<float>());
+                if (json.GetValue(nameof(SecondKickGlow), StringComparison.OrdinalIgnoreCase) == null)
+                    SecondKickGlow = NormalKickGlow;
+                if (json.GetValue(nameof(StarPowerSecondKickGlow), StringComparison.OrdinalIgnoreCase) == null)
+                    StarPowerSecondKickGlow = StarPowerKickGlow;
                 var migrated = Copy();
                 migrated.MigrateInputColors();
                 migrated.MigrateSlotColors();

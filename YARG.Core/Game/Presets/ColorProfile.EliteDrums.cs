@@ -24,8 +24,27 @@ namespace YARG.Core.Game
             public Color Tom2Note = DefaultOrange;
             public Color Tom3Note = DefaultGreen;
             [SettingType(SettingType.Slider)]
-            [SettingRange(0f, 100f)]
-            public float KickBeamColorLift = 100f;
+            [SettingRange(0f, 1f)]
+            public float NormalKickGlow = 0.8f;
+            [SettingType(SettingType.Slider)]
+            [SettingRange(0f, 1f)]
+            public float StarPowerKickGlow = 0.8f;
+
+            [SettingType(SettingType.Slider)]
+            [SettingRange(0f, 1f)]
+            public float SecondKickGlow = 0.8f;
+            [SettingType(SettingType.Slider)]
+            [SettingRange(0f, 1f)]
+            public float StarPowerSecondKickGlow = 0.8f;
+            [SettingType(SettingType.Slider)]
+            [SettingRange(0f, 200f)]
+            public float AccentGlowPercent = 100f;
+
+            private void LoadLegacyKickGlow(float percent)
+            {
+                NormalKickGlow = StarPowerKickGlow = float.IsNaN(percent) || float.IsInfinity(percent)
+                    ? 0.8f : System.Math.Clamp(percent, 0f, 100f) * 0.008f;
+            }
 
             public Color KickNote = DefaultPurple;
             public Color DoubleKickNote = DefaultSilver;
@@ -167,7 +186,11 @@ namespace YARG.Core.Game
                 writer.Write(Miss); writer.Write(Metal); writer.Write(MetalStarPower);
                 SerializeInputColors(writer);
                 SerializeSlotColors(writer);
-                writer.Write(KickBeamColorLift);
+                writer.Write(NormalKickGlow);
+                writer.Write(StarPowerKickGlow);
+                writer.Write(SecondKickGlow);
+                writer.Write(StarPowerSecondKickGlow);
+                writer.Write(AccentGlowPercent);
             }
 
             public void Deserialize(BinaryReader reader, int version = 0)
@@ -193,7 +216,18 @@ namespace YARG.Core.Game
                 else MigrateInputColors();
                 if (version >= 5) DeserializeSlotColors(reader);
                 else MigrateSlotColors();
-                KickBeamColorLift = version >= 6 ? reader.ReadSingle() : 100f;
+                if (version >= 7)
+                {
+                    NormalKickGlow = reader.ReadSingle();
+                    StarPowerKickGlow = reader.ReadSingle();
+                }
+                else
+                {
+                    LoadLegacyKickGlow(version == 6 ? reader.ReadSingle() : 100f);
+                }
+                SecondKickGlow = version >= 8 ? reader.ReadSingle() : NormalKickGlow;
+                StarPowerSecondKickGlow = version >= 8 ? reader.ReadSingle() : StarPowerKickGlow;
+                AccentGlowPercent = version >= 8 ? reader.ReadSingle() : 100f;
             }
         }
     }

@@ -158,6 +158,54 @@ namespace YARG.Core.Game
             return EliteCompact;
         }
 
+        public static readonly ColorProfile Fiesta = CreateFiestaColors();
+
+        private static ColorProfile CreateFiestaColors()
+        {
+            // REAPER pitch-class swatches: unselected strip, bottom row of the charting team's
+            // colormap_elitedrums_new.png, also bundled by YACHT. Dynamics share the pad color.
+            var pedal = Color.FromArgb(0xF6, 0xC8, 0x37);
+            var secondKick = Color.FromArgb(0x5B, 0x5B, 0x5B);
+            var kick = Color.FromArgb(0x72, 0x56, 0x00);
+            var snare = Color.FromArgb(0xFF, 0x00, 0x00);
+            var hat = Color.FromArgb(0xF2, 0xE2, 0x00);
+            var leftCrash = Color.FromArgb(0xB2, 0x0E, 0xFF);
+            var tom1 = Color.FromArgb(0x26, 0x6C, 0xFF);
+            var tom2 = Color.FromArgb(0x00, 0x00, 0xFF);
+            var tom3 = Color.FromArgb(0x08, 0x16, 0x8C);
+            var ride = Color.FromArgb(0xFF, 0x7E, 0x00);
+            var rightCrash = Color.FromArgb(0x00, 0xFF, 0x00);
+            var metal = Color.FromArgb(0x53, 0x53, 0x53);
+
+            return new ColorProfile("Fourteen Night Fiesta", true)
+            {
+                FourLaneDrums = new FourLaneDrumsColors { Metal = metal },
+                FiveLaneDrums = new FiveLaneDrumsColors { Metal = metal },
+                EliteDrums = new EliteDrumsColors
+                {
+                    Metal = metal,
+                    SnareNote = snare, SnareInputFret = snare, SnareInputEffect = snare,
+                    HatIndifferentNote = hat, HatIndifferentInputFret = hat, HatIndifferentInputEffect = hat,
+                    HatClosedNote = hat, HatClosedInputFret = hat, HatClosedInputEffect = hat,
+                    HatOpenNote = hat, HatOpenInputFret = hat, HatOpenInputEffect = hat,
+                    LeftCrashNote = leftCrash, LeftCrashInputFret = leftCrash, LeftCrashInputEffect = leftCrash,
+                    RideNote = ride, RideInputFret = ride, RideInputEffect = ride,
+                    RightCrashNote = rightCrash, RightCrashInputFret = rightCrash, RightCrashInputEffect = rightCrash,
+                    Tom1Note = tom1, Tom1InputFret = tom1, Tom1InputEffect = tom1,
+                    Tom2Note = tom2, Tom2InputFret = tom2, Tom2InputEffect = tom2,
+                    Tom3Note = tom3, Tom3InputFret = tom3, Tom3InputEffect = tom3,
+                    StompNote = pedal, StompInputFret = pedal, StompInputEffect = pedal,
+                    SplashNote = pedal, SplashInputFret = pedal, SplashInputEffect = pedal,
+                    KickNote = kick, KickInputFret = kick, KickInputEffect = kick,
+                    DoubleKickNote = secondKick, DoubleKickInputFret = secondKick, DoubleKickInputEffect = secondKick,
+                    KickFlamNote = secondKick, KickFlamInputFret = secondKick, KickFlamInputEffect = secondKick,
+                    HandFlamNote = snare, HandFlamInputFret = snare, HandFlamInputEffect = snare,
+                    KickFret = kick, KickFretInner = kick, KickParticles = kick,
+                    DoubleKickFret = secondKick, DoubleKickFretInner = secondKick, DoubleKickParticles = secondKick
+                }
+            };
+        }
+
         public static ColorProfile CircularDefault = new("Circular", true)
         {
             EliteDrums = new EliteDrumsColors(),
@@ -307,7 +355,8 @@ namespace YARG.Core.Game
             Default,
             CircularDefault,
             AprilFoolsDefault,
-            EliteCompact
+            EliteCompact,
+            Fiesta
         };
     }
 }

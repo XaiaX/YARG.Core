@@ -51,6 +51,20 @@ public sealed class EliteNoHiHatTests
         Assert.That(profile.EffectiveAutoHiHatPedal, Is.False);
     }
 
+    [TestCase(ElitePedalMode.Required, false, false)]
+    [TestCase(ElitePedalMode.Optional, true, false)]
+    [TestCase(ElitePedalMode.Removed, false, true)]
+    public void PedalChoiceResolvesLegacyConflictsAndWritesCompatibleFlags(ElitePedalMode choice, bool auto, bool removed)
+    {
+        var profile = JsonConvert.DeserializeObject<YargProfile>("{\"AutoHiHatPedal\":true,\"NoHiHatPedal\":true}")!;
+        Assert.That(profile.PedalMode, Is.EqualTo(ElitePedalMode.Removed));
+        profile.PedalMode = choice;
+        Assert.That(profile.AutoHiHatPedal, Is.EqualTo(auto));
+        Assert.That(profile.NoHiHatPedal, Is.EqualTo(removed));
+        Assert.That(JsonConvert.DeserializeObject<YargProfile>(JsonConvert.SerializeObject(profile))!.PedalMode,
+            Is.EqualTo(choice));
+    }
+
     [Test]
     public void RetiredCymbalFlagCannotRemoveHiHatAndPedalRemovalPreservesIt()
     {

@@ -14,6 +14,12 @@ using YARG.Core.IO;
 
 namespace YARG.Core.Game
 {
+    public enum EliteKickEdgeCue { Off, Rails, Embers }
+    public enum EliteKickBeaterCue { Off, Always, FullMultiplier }
+    public enum ElitePedalMode { Required, Optional, Removed }
+    public enum EliteHiHatMapping { SeparateNotes, StrikeAndPedalReport, StrikeAndLivePedal, Mixed }
+    public enum EliteRowArrangement { Single, Staggered, ThinBands }
+    public enum EliteMarkerFrequency { DuringExpansion, Always, Never }
     public enum EliteFretGradient { Interlocking, Vertical, Diagonal }
     public enum EliteFretActivityMode { Off, FullyDynamic, HybridDynamic }
     public enum EliteRapidAlternation { None, Sixteenth, Eighth, Quarter, Auto }
@@ -41,6 +47,21 @@ namespace YARG.Core.Game
         public string Name;
 
         public bool IsBot;
+
+        public EliteRowArrangement EliteRows;
+        public bool AnchorFrets;
+        public bool CompactFlamGems;
+        public bool MoveThinBands;
+
+        // Existing profiles express conditional versus permanent markers with AlwaysShowFretDots.
+        private EliteMarkerFrequency? _markerFrequency;
+        public EliteMarkerFrequency MarkerFrequency
+        {
+            get => _markerFrequency ?? (AlwaysShowFretDots == true ? EliteMarkerFrequency.Always : EliteMarkerFrequency.DuringExpansion);
+            set => _markerFrequency = value is EliteMarkerFrequency.Always or EliteMarkerFrequency.Never
+                ? value : EliteMarkerFrequency.DuringExpansion;
+        }
+        public bool ShouldSerializeMarkerFrequency() => _markerFrequency.HasValue;
 
         public bool DynamicFretWidths = true;
         private EliteFretActivityMode _fretActivityMode;
@@ -293,11 +314,37 @@ namespace YARG.Core.Game
         public bool IsNativeEliteDrums => GameMode == GameMode.EliteDrums &&
             CurrentInstrument == Instrument.EliteDrums && EliteDrumsDownchartTarget is null;
 
-        /// <summary>Automatically handle the hi-hat pedal in native Elite gameplay; defaults to enabled.</summary>
+        // Live hardware preference. Replays store resolved pedal state and strike events.
+        public EliteHiHatMapping? HiHatInputMapping;
+        /// <summary>Automatically handle the hi-hat pedal in native Elite gameplay.</summary>
         public bool AutoHiHatPedal;
 
         /// <summary>Remove playable hi-hat pedal notes from native Elite gameplay.</summary>
         public bool NoHiHatPedal;
+
+        // Keep the two historical JSON and replay fields as the wire representation.
+        [JsonIgnore]
+        public ElitePedalMode PedalMode
+        {
+            get => NoHiHatPedal ? ElitePedalMode.Removed : AutoHiHatPedal ? ElitePedalMode.Optional : ElitePedalMode.Required;
+            set
+            {
+                NoHiHatPedal = value == ElitePedalMode.Removed;
+                AutoHiHatPedal = value == ElitePedalMode.Optional;
+            }
+        }
+
+        // Null inherits the installation default. Replays store the resolved engine parameters.
+        public bool? HiHatClosureForgiveness;
+        public bool? LenientHatArticulation;
+        public bool? MissedGhostPreservesStreak;
+
+        // Null follows the shared double-kick warning preferences.
+        public EliteKickEdgeCue? KickEdgeCue;
+        public EliteKickBeaterCue? KickBeaterCue;
+        public bool? KickWarningThroughMeasures;
+        public bool? KickWarningSparks;
+        public bool? StaggerKickWarningSparks;
 
         [JsonProperty]
         private int _midiDrumModifierVersion;
@@ -319,7 +366,7 @@ namespace YARG.Core.Game
 
         /// <summary>Effective auto-pedal setting, excluding non-native tracks and removed pedals.</summary>
         [JsonIgnore]
-        public bool EffectiveAutoHiHatPedal => IsNativeEliteDrums && AutoHiHatPedal && !NoHiHatPedal;
+        public bool EffectiveAutoHiHatPedal => IsNativeEliteDrums && PedalMode == ElitePedalMode.Optional;
 
         /// <summary>
         /// The selected difficulty.
