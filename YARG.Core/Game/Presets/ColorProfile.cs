@@ -8,7 +8,7 @@ namespace YARG.Core.Game
 {
     public partial class ColorProfile : BasePreset, IBinarySerializable
     {
-        private const int COLOR_PROFILE_VERSION = 10;
+        private const int COLOR_PROFILE_VERSION = 11;
 
         /// <summary>
         /// Interface that has methods that allows for generic fret color retrieval.

@@ -98,6 +98,9 @@ namespace YARG.Core.Game
             [SettingType(SettingType.Slider)]
             [SettingRange(0f, 1f)]
             public float DrumHeadMatteBlend = .65f;
+            [SettingType(SettingType.Slider)]
+            [SettingRange(0f, 100f)]
+            public float GhostShellBrightnessPercent = 100f;
             public Color Miss = DefaultMiss;
             public Color Metal = DefaultMetal;
             public Color MetalStarPower = DefaultMetalStarPower;
@@ -198,6 +201,7 @@ namespace YARG.Core.Game
                 writer.Write(AccentGlowPercent);
                 writer.Write(DrumHead);
                 writer.Write(DrumHeadMatteBlend);
+                writer.Write(GhostShellBrightnessPercent);
             }
 
             public void Deserialize(BinaryReader reader, int version = 0)
@@ -237,6 +241,7 @@ namespace YARG.Core.Game
                 AccentGlowPercent = version >= 8 ? reader.ReadSingle() : 100f;
                 DrumHead = version >= 9 ? reader.ReadColor() : DefaultDrumHead;
                 DrumHeadMatteBlend = version >= 10 ? reader.ReadSingle() : .65f;
+                GhostShellBrightnessPercent = version >= 11 ? reader.ReadSingle() : 100f;
             }
         }
     }

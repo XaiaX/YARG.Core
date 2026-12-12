@@ -159,7 +159,36 @@ namespace YARG.Core.Game
         }
 
         public static readonly ColorProfile Fiesta = CreateFiestaColors("Fourteen Night Fiesta", Color.FromArgb(0x53, 0x53, 0x53));
-        public static readonly ColorProfile Elite = CreateFiestaColors("Elite", DefaultMetal);
+        public static readonly ColorProfile Elite = CreateEliteColors();
+
+        private static ColorProfile CreateEliteColors()
+        {
+            var profile = CreateFiestaColors("Elite", Fiesta.FourLaneDrums.Metal);
+            var drums = profile.EliteDrums;
+            drums.Metal = DefaultMetal;
+            drums.HatIndifferentNote = Color.FromArgb(0xF8, 0xC8, 0x00);
+            drums.HatOpenNote = Color.FromArgb(0xFF, 0xE0, 0x00);
+            drums.HatClosedNote = Color.FromArgb(0xF0, 0xB0, 0x00);
+            drums.Tom1Note = Color.FromArgb(0xD0, 0xC0, 0x00);
+            drums.Tom3Note = drums.Tom3InputEffect = Color.FromArgb(0x00, 0xBF, 0x00);
+            drums.HatIndifferentInputEffect = drums.HatOpenInputEffect =
+                drums.HatClosedInputEffect = drums.Tom1InputEffect = Color.FromArgb(0xFF, 0xFF, 0x00);
+            drums.SplashNote = Color.FromArgb(0xF6, 0x37, 0xC8);
+
+            drums.KickNote = drums.KickFret = drums.DoubleKickInputEffect = Color.FromArgb(0xE0, 0x90, 0x00);
+            drums.DoubleKickNote = drums.DoubleKickFret = Color.FromArgb(0xA0, 0x50, 0x00);
+            drums.KickInputEffect = Color.FromArgb(0xFF, 0x84, 0x00);
+            drums.KickStarpower = Color.FromArgb(0xF8, 0xD8, 0xA8);
+            drums.DoubleKickStarpower = Color.FromArgb(0xD0, 0xB0, 0x80);
+            drums.NormalKickGlow = .4021653f;
+            drums.SecondKickGlow = .379405677f;
+            drums.StarPowerKickGlow = drums.StarPowerSecondKickGlow = 1f;
+            drums.AccentGlowPercent = 110f;
+            drums.DrumHead = Color.FromArgb(0, 0, 0);
+            drums.DrumHeadMatteBlend = .5f;
+            drums.GhostShellBrightnessPercent = 75f;
+            return profile;
+        }
 
         private static ColorProfile CreateFiestaColors(string name, Color metal)
         {
