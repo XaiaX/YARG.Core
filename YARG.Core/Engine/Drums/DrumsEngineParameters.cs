@@ -24,6 +24,11 @@ namespace YARG.Core.Engine.Drums
         public const float DEFAULT_ENTRY_GRACE_MULTIPLIER = 2f;
         public const double DEFAULT_HI_HAT_CLOSURE_WINDOW = .030;
 
+        public const byte DEFAULT_CLATTER_EARLY_MS = 50;
+        public const byte DEFAULT_CLATTER_LATE_MS = 15;
+        public readonly byte ClatterEarlyMs;
+        public readonly byte ClatterLateMs;
+
         public readonly byte EliteHiHatSustains;
         public readonly bool HiHatClosureSuppression;
         public readonly bool LenientHiHatArticulation;
@@ -77,9 +82,13 @@ namespace YARG.Core.Engine.Drums
             byte eliteCymbalMergePolicy = EliteDrumsCymbalProjection.CURRENT_POLICY,
             byte eliteHiHatSustains = 2, bool lenientHiHatArticulation = false, bool alternateGhostScoring = false,
             NativeLaneRules laneRules = NativeLaneRules.ProtectPlayableInterval, bool stompSatisfiesSplash = true,
-            bool correctedDrumStemRouting = true)
+            bool correctedDrumStemRouting = true, byte clatterEarlyMs = DEFAULT_CLATTER_EARLY_MS,
+            byte clatterLateMs = DEFAULT_CLATTER_LATE_MS)
             : base(hitWindow, maxMultiplier, 0, 0, starMultiplierThresholds, soloBonusStarMultiplierThresholds, enableLanes)
         {
+            ClatterEarlyMs = clatterEarlyMs;
+            ClatterLateMs = clatterLateMs;
+            ValidateClatterWindows();
             EliteHiHatSustains = eliteHiHatSustains;
             if (eliteHiHatSustains > 2) throw new ArgumentOutOfRangeException(nameof(eliteHiHatSustains));
             Mode = mode;
@@ -164,6 +173,12 @@ namespace YARG.Core.Engine.Drums
             }
             StompSatisfiesSplash = version >= ReplayIO.HI_HAT_PEDAL_HIT_MIN && stream.ReadBoolean();
             CorrectedDrumStemRouting = version >= ReplayIO.CORRECTED_DRUM_STEM_ROUTING_MIN && stream.ReadBoolean();
+            if (version >= ReplayIO.HAT_CLATTER_MIN)
+            {
+                ClatterEarlyMs = stream.ReadByte();
+                ClatterLateMs = stream.ReadByte();
+                ValidateClatterWindows();
+            }
         }
 
         public override void Serialize(BinaryWriter writer)
@@ -186,6 +201,14 @@ namespace YARG.Core.Engine.Drums
             writer.Write((byte) LaneRules);
             writer.Write(StompSatisfiesSplash);
             writer.Write(CorrectedDrumStemRouting);
+            writer.Write(ClatterEarlyMs);
+            writer.Write(ClatterLateMs);
+        }
+
+        private void ValidateClatterWindows()
+        {
+            if (ClatterEarlyMs > 100 || ClatterLateMs > 100)
+                throw new InvalidDataException("Hi-hat clatter windows must be between 0 and 100 ms.");
         }
 
         private void ValidateClassicArticulations()

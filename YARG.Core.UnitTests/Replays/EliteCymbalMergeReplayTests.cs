@@ -152,7 +152,7 @@ public sealed class EliteCymbalMergeReplayTests
         using var memory = new MemoryStream();
         using var writer = new BinaryWriter(memory);
         parameters.Serialize(writer);
-        memory.SetLength(memory.Length - 7); // Remove drum parameters added after v24, including v32 routing policy.
+        memory.SetLength(memory.Length - 9); // Remove drum parameters added after v24, including v33 clatter windows.
         memory.Position = memory.Length;
         writer.Write(0x12345678);
         var bytes = memory.ToArray();

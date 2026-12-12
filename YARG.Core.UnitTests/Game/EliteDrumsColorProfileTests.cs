@@ -37,6 +37,8 @@ public class EliteDrumsColorProfileTests
     {
         var fiesta = ColorProfile.Fiesta;
         var kit = fiesta.EliteDrums;
+        Assert.That(ColorProfile.Elite.EliteDrums.Metal, Is.EqualTo(ColorProfile.DefaultMetal));
+        Assert.That(ColorProfile.Elite.EliteDrums.MetalStarPower, Is.EqualTo(ColorProfile.DefaultMetalStarPower));
         Assert.That(ColorProfile.Defaults, Does.Contain(fiesta));
         Assert.That(ColorProfile.ForEliteLayout(fiesta, EliteDrumsLayoutPreset.Compact), Is.SameAs(fiesta));
         Assert.That(new[] { kit.Tom1Note, kit.Tom2Note, kit.Tom3Note, kit.KickNote, kit.DoubleKickNote },
@@ -150,6 +152,7 @@ public class EliteDrumsColorProfileTests
         source.EliteDrums.SecondKickGlow = .37f;
         source.EliteDrums.StarPowerSecondKickGlow = .77f;
         source.EliteDrums.AccentGlowPercent = 117f;
+        source.EliteDrums.DrumHeadMatteBlend = .31f;
         source.EliteDrums.NormalKickGlow = 0.2f;
         source.EliteDrums.StarPowerKickGlow = 1f;
         using var stream = new MemoryStream();
@@ -159,7 +162,7 @@ public class EliteDrumsColorProfileTests
         writer.Write(0x12345678);
         stream.Position = 0;
         using var reader = new BinaryReader(stream, Encoding.UTF8, true);
-        Assert.That(reader.ReadInt32(), Is.EqualTo(8));
+        Assert.That(reader.ReadInt32(), Is.EqualTo(10));
         Assert.That(reader.ReadString(), Is.EqualTo(source.Name));
         var classic = new ColorProfile("classic");
         classic.FiveFretGuitar.Deserialize(reader, 3);
@@ -168,7 +171,7 @@ public class EliteDrumsColorProfileTests
         classic.FiveLaneDrums.Deserialize(reader, 3);
         classic.ProKeys.Deserialize(reader, 3);
         Assert.That(classic.ProKeys.BlackNote.ToArgb(), Is.EqualTo(Color.Pink.ToArgb()));
-        Assert.That(end - stream.Position, Is.EqualTo(ColorFields.Length * sizeof(int) + 5 * sizeof(float)));
+        Assert.That(end - stream.Position, Is.EqualTo(ColorFields.Length * sizeof(int) + 6 * sizeof(float)));
         stream.Position = 0;
         var restored = new ColorProfile("restored");
         restored.Deserialize(reader);
@@ -176,6 +179,7 @@ public class EliteDrumsColorProfileTests
         Assert.That(restored.EliteDrums.SecondKickGlow, Is.EqualTo(.37f));
         Assert.That(restored.EliteDrums.StarPowerSecondKickGlow, Is.EqualTo(.77f));
         Assert.That(restored.EliteDrums.AccentGlowPercent, Is.EqualTo(117f));
+        Assert.That(restored.EliteDrums.DrumHeadMatteBlend, Is.EqualTo(.31f));
         Assert.That(restored.EliteDrums.StarPowerKickGlow, Is.EqualTo(1f));
         Assert.That(restored.EliteDrums.NormalKickGlow, Is.EqualTo(0.2f));
         Assert.That(stream.Position, Is.EqualTo(end));
@@ -192,12 +196,13 @@ public class EliteDrumsColorProfileTests
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream, Encoding.UTF8, true);
         json.Serialize(writer);
-        stream.SetLength(stream.Length - 3 * sizeof(float));
+        stream.SetLength(stream.Length - 4 * sizeof(float) - sizeof(int));
         stream.Position = 0;
         using var reader = new BinaryReader(stream);
         var restored = new ColorProfile.EliteDrumsColors();
         restored.Deserialize(reader, 7);
         Assert.That(stream.Position, Is.EqualTo(stream.Length));
+        Assert.That(restored.DrumHead, Is.EqualTo(Color.FromArgb(149, 144, 139)));
         Assert.That(restored.SecondKickGlow, Is.EqualTo(.2f));
         Assert.That(restored.StarPowerSecondKickGlow, Is.EqualTo(.6f));
         Assert.That(restored.AccentGlowPercent, Is.EqualTo(100f));
@@ -210,7 +215,7 @@ public class EliteDrumsColorProfileTests
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream, Encoding.UTF8, true);
         new ColorProfile.EliteDrumsColors().Serialize(writer);
-        stream.Position -= 5 * sizeof(float);
+        stream.Position -= 6 * sizeof(float) + sizeof(int);
         writer.Write(25f);
         long boundary = stream.Position;
         stream.Position = 0;
@@ -243,7 +248,7 @@ public class EliteDrumsColorProfileTests
         using var elite = new MemoryStream();
         using (var eliteWriter = new BinaryWriter(elite, Encoding.UTF8, true))
             source.EliteDrums.Serialize(eliteWriter);
-        writer.Write(elite.ToArray(), 0, (int) elite.Length - (32 + 20) * sizeof(int) - 5 * sizeof(float));
+        writer.Write(elite.ToArray(), 0, (int) elite.Length - (32 + 20 + 1) * sizeof(int) - 6 * sizeof(float));
         long boundary = stream.Position;
         writer.Write(0x12345678);
         stream.Position = 0;
@@ -291,7 +296,7 @@ public class EliteDrumsColorProfileTests
         restored.Serialize(upgradedWriter);
         upgraded.Position = 0;
         using var upgradedReader = new BinaryReader(upgraded);
-        Assert.That(upgradedReader.ReadInt32(), Is.EqualTo(8));
+        Assert.That(upgradedReader.ReadInt32(), Is.EqualTo(10));
     }
 
     // V1 lacked only these known V2 tails; preserve the original section order and ProKeys boundary.

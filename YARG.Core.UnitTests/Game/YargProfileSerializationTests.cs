@@ -171,6 +171,16 @@ public sealed class YargProfileSerializationTests
         Assert.That(saved.MoveThinBands, Is.True);
     }
 
+    [TestCase("1")]
+    [TestCase("\"Staggered\"")]
+    public void RetiredStaggeredRowsLoadAndSaveAsSplitBands(string value)
+    {
+        var profile = JsonConvert.DeserializeObject<YargProfile>("{\"EliteRows\":" + value + "}")!;
+        Assert.That(profile.EliteRows, Is.EqualTo(EliteRowArrangement.ThinBands));
+        Assert.That(JsonConvert.DeserializeObject<YargProfile>(JsonConvert.SerializeObject(profile))!.EliteRows,
+            Is.EqualTo(EliteRowArrangement.ThinBands));
+    }
+
     [Test]
     public void DotSettingsSurviveTheInitialProfileSaveBeforeGlobalSettingsLoad()
     {

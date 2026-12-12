@@ -43,6 +43,8 @@ public sealed class NativeEliteHatClosureReplayTests
             var read = new DrumsEngineParameters(ref stream, ReplayIO.REPLAY_VERSIONS.CURRENT);
             Assert.That(read.HiHatClosureSuppression, Is.EqualTo(enabled));
             Assert.That(read.HiHatClosureWindow, Is.EqualTo(window));
+            Assert.That(read.ClatterEarlyMs, Is.EqualTo(p.ClatterEarlyMs));
+            Assert.That(read.ClatterLateMs, Is.EqualTo(p.ClatterLateMs));
             Assert.That(stream.Read<int>(Endianness.Little), Is.EqualTo(0x12345678));
         }
     }
@@ -53,7 +55,7 @@ public sealed class NativeEliteHatClosureReplayTests
         using var memory = new MemoryStream();
         using var writer = new BinaryWriter(memory);
         Parameters(true).Serialize(writer);
-        memory.SetLength(memory.Length - 17); // Remove the v22 closure fields and later policy fields through v32.
+        memory.SetLength(memory.Length - 19); // Remove the v22 closure fields and later policy fields through v33.
         memory.Position = memory.Length;
         writer.Write(0x12345678);
         using var array = FixedArray<byte>.Alloc((int)memory.Length);
@@ -75,9 +77,9 @@ public sealed class NativeEliteHatClosureReplayTests
         Assert.That(() => Parameters(true, window), Throws.TypeOf<InvalidDataException>());
 
     [TestCase(1.02, 1, false)]
-    [TestCase(1.05, 2, false)]
+    [TestCase(1.075, 2, false)]
     [TestCase(1.02, 1, true)]
-    [TestCase(1.05, 2, true)]
+    [TestCase(1.075, 2, true)]
     public void ReplayPreservesLiveSnapshotHorizonIncludingPendingFinalInputs(double savedAt, int hits,
         bool withPosition)
     {

@@ -40,8 +40,8 @@ public sealed class DrumStemRoutingReplayTests
     public void Version31ParametersResavedInCurrentContainerRetainHistoricalRouting()
     {
         var currentBytes = Serialize(Parameters());
-        // Version 32 appends one independent routing-policy byte to the v31 payload.
-        var version31Bytes = ReplayIO.REPLAY_VERSIONS.CURRENT >= 32 ? currentBytes[..^1] : currentBytes;
+        // Versions 32 and 33 append the routing policy and two hi-hat timing bytes.
+        var version31Bytes = currentBytes[..^3];
         using var buffer = FixedArray<byte>.Alloc(version31Bytes.Length);
         version31Bytes.CopyTo(buffer.Span);
         var stream = new FixedArrayStream(buffer);
@@ -52,9 +52,9 @@ public sealed class DrumStemRoutingReplayTests
         Assert.Multiple(() =>
         {
             Assert.That(historical.CorrectedDrumStemRouting, Is.False);
-            Assert.That(rewritten, Has.Length.EqualTo(version31Bytes.Length + 1));
-            Assert.That(rewritten[^1], Is.Zero, "Saving an old replay again must retain historical routing.");
-            Assert.That(rewritten[..^1], Is.EqualTo(version31Bytes));
+            Assert.That(rewritten, Has.Length.EqualTo(version31Bytes.Length + 3));
+            Assert.That(rewritten[^3], Is.Zero, "Saving an old replay again must retain historical routing.");
+            Assert.That(rewritten[..^3], Is.EqualTo(version31Bytes));
         });
     }
 
@@ -81,7 +81,7 @@ public sealed class DrumStemRoutingReplayTests
     [Test]
     public void Version31ParametersLeaveFollowingFrameDataUntouched()
     {
-        var legacyBytes = Serialize(Parameters())[..^1];
+        var legacyBytes = Serialize(Parameters())[..^3];
         using var buffer = FixedArray<byte>.Alloc(legacyBytes.Length + 1);
         legacyBytes.CopyTo(buffer.Span);
         buffer.Span[^1] = 0x5a;

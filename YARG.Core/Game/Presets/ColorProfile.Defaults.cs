@@ -158,9 +158,10 @@ namespace YARG.Core.Game
             return EliteCompact;
         }
 
-        public static readonly ColorProfile Fiesta = CreateFiestaColors();
+        public static readonly ColorProfile Fiesta = CreateFiestaColors("Fourteen Night Fiesta", Color.FromArgb(0x53, 0x53, 0x53));
+        public static readonly ColorProfile Elite = CreateFiestaColors("Elite", DefaultMetal);
 
-        private static ColorProfile CreateFiestaColors()
+        private static ColorProfile CreateFiestaColors(string name, Color metal)
         {
             // REAPER pitch-class swatches: unselected strip, bottom row of the charting team's
             // colormap_elitedrums_new.png, also bundled by YACHT. Dynamics share the pad color.
@@ -175,9 +176,8 @@ namespace YARG.Core.Game
             var tom3 = Color.FromArgb(0x08, 0x16, 0x8C);
             var ride = Color.FromArgb(0xFF, 0x7E, 0x00);
             var rightCrash = Color.FromArgb(0x00, 0xFF, 0x00);
-            var metal = Color.FromArgb(0x53, 0x53, 0x53);
 
-            return new ColorProfile("Fourteen Night Fiesta", true)
+            return new ColorProfile(name, true)
             {
                 FourLaneDrums = new FourLaneDrumsColors { Metal = metal },
                 FiveLaneDrums = new FiveLaneDrumsColors { Metal = metal },
@@ -356,7 +356,8 @@ namespace YARG.Core.Game
             CircularDefault,
             AprilFoolsDefault,
             EliteCompact,
-            Fiesta
+            Fiesta,
+            Elite
         };
     }
 }

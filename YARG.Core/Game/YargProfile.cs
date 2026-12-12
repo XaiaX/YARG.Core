@@ -48,10 +48,18 @@ namespace YARG.Core.Game
 
         public bool IsBot;
 
-        public EliteRowArrangement EliteRows;
+        private EliteRowArrangement _eliteRows;
+        public EliteRowArrangement EliteRows
+        {
+            get => _eliteRows;
+            // Profiles saved with the old bar-kick stagger retain a split board.
+            set => _eliteRows = value == EliteRowArrangement.Staggered ? EliteRowArrangement.ThinBands : value;
+        }
         public bool AnchorFrets;
         public bool CompactFlamGems;
         public bool MoveThinBands;
+        public bool FullRowHiHat;
+        public bool CymbalsLeftOfDrums;
 
         // Existing profiles express conditional versus permanent markers with AlwaysShowFretDots.
         private EliteMarkerFrequency? _markerFrequency;
@@ -336,6 +344,8 @@ namespace YARG.Core.Game
 
         // Null inherits the installation default. Replays store the resolved engine parameters.
         public bool? HiHatClosureForgiveness;
+        public int? HatClatterEarlyMs;
+        public int? HatClatterLateMs;
         public bool? LenientHatArticulation;
         public bool? MissedGhostPreservesStreak;
 

@@ -46,7 +46,7 @@ public sealed class EliteHiHatSustainScoreTests
             var input = GameInput.Create(1.4, action, .8f);
             engine.QueueInput(ref input);
         }
-        engine.Update(1.44);
+        engine.Update(1.4 + engine.InputProcessingDelay + .001);
         int stopped = engine.EngineStats.TotalScore;
         engine.Update(3.1);
         Assert.That(engine.EngineStats.TotalScore, Is.EqualTo(stopped));
@@ -83,7 +83,7 @@ public sealed class EliteHiHatSustainScoreTests
             var input = inputValue;
             engine.QueueInput(ref input);
         }
-        engine.Update(1.06);
+        engine.Update(1.02 + engine.InputProcessingDelay + .001);
         Assert.That(engine.EngineStats.NotesHit, Is.EqualTo(2));
         Assert.That(engine.ActiveHiHatSustain, Is.Null);
         engine.Update(3.2);

@@ -177,7 +177,7 @@ public sealed class EliteHiHatSustainTests
             var input = GameInput.Create(1.2, action, .8f);
             engine.QueueInput(ref input);
         }
-        engine.Update(1.24);
+        engine.Update(1.2 + engine.InputProcessingDelay + .001);
         Assert.That(engine.EngineStats.Overhits, Is.EqualTo(1));
         Assert.That(engine.EngineStats.OverhitsByAction.GetValueOrDefault((int)EliteDrumsAction.EliteStomp), Is.EqualTo(1));
     }

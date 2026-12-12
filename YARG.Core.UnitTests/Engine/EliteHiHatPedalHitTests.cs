@@ -35,6 +35,8 @@ public sealed class EliteHiHatPedalHitTests
         using var memory = new MemoryStream();
         using var writer = new BinaryWriter(memory);
         parameters.Serialize(writer);
+        if (version < ReplayIO.HAT_CLATTER_MIN) memory.SetLength(memory.Length - 2);
+        if (version < ReplayIO.CORRECTED_DRUM_STEM_ROUTING_MIN) memory.SetLength(memory.Length - 1);
         if (version < 31 && ReplayIO.REPLAY_VERSIONS.CURRENT >= 31) memory.SetLength(memory.Length - 1);
         using var bytes = FixedArray<byte>.Alloc((int)memory.Length);
         memory.ToArray().CopyTo(bytes.Span);
@@ -324,11 +326,13 @@ public sealed class EliteHiHatPedalHitTests
     [TestCase(30)]
     [TestCase(31)]
     [TestCase(32)]
+    [TestCase(33)]
     public void PedalRuleParameterDoesNotConsumeFollowingPayload(int version)
     {
         using var memory = new MemoryStream();
         using var writer = new BinaryWriter(memory);
         Parameters().Serialize(writer);
+        if (version < ReplayIO.HAT_CLATTER_MIN) memory.SetLength(memory.Length - 2);
         if (version < ReplayIO.CORRECTED_DRUM_STEM_ROUTING_MIN) memory.SetLength(memory.Length - sizeof(bool));
         if (version < 31 && ReplayIO.REPLAY_VERSIONS.CURRENT >= 31) memory.SetLength(memory.Length - 1);
         memory.Position = memory.Length;

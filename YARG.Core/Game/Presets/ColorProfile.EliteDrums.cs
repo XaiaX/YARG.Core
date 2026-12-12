@@ -93,6 +93,11 @@ namespace YARG.Core.Game
             public Color RideTom2Particles = DefaultOrange;
             public Color RightCrashTom3Particles = DefaultGreen;
             public Color DoubleKickParticles = DefaultSilverFret;
+            private static Color DefaultDrumHead => Color.FromArgb(149, 144, 139);
+            public Color DrumHead = DefaultDrumHead;
+            [SettingType(SettingType.Slider)]
+            [SettingRange(0f, 1f)]
+            public float DrumHeadMatteBlend = .65f;
             public Color Miss = DefaultMiss;
             public Color Metal = DefaultMetal;
             public Color MetalStarPower = DefaultMetalStarPower;
@@ -191,6 +196,8 @@ namespace YARG.Core.Game
                 writer.Write(SecondKickGlow);
                 writer.Write(StarPowerSecondKickGlow);
                 writer.Write(AccentGlowPercent);
+                writer.Write(DrumHead);
+                writer.Write(DrumHeadMatteBlend);
             }
 
             public void Deserialize(BinaryReader reader, int version = 0)
@@ -228,6 +235,8 @@ namespace YARG.Core.Game
                 SecondKickGlow = version >= 8 ? reader.ReadSingle() : NormalKickGlow;
                 StarPowerSecondKickGlow = version >= 8 ? reader.ReadSingle() : StarPowerKickGlow;
                 AccentGlowPercent = version >= 8 ? reader.ReadSingle() : 100f;
+                DrumHead = version >= 9 ? reader.ReadColor() : DefaultDrumHead;
+                DrumHeadMatteBlend = version >= 10 ? reader.ReadSingle() : .65f;
             }
         }
     }

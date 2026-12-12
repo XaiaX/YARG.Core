@@ -43,7 +43,8 @@ namespace YARG.Core.Replays
         /// Replays written by the YOLO line at its forked versions 15-17 are not readable;
         /// they are rejected by deserialization validation rather than a version gate.
         /// </remarks>
-        public static readonly (int OLD_MIN, int METADATA_MIN, int DATA_MIN, int CURRENT) REPLAY_VERSIONS = (4, 6, 9, 32);
+        public static readonly (int OLD_MIN, int METADATA_MIN, int DATA_MIN, int CURRENT) REPLAY_VERSIONS = (4, 6, 9, 33);
+        public const int HAT_CLATTER_MIN = 33;
         public const int CORRECTED_DRUM_STEM_ROUTING_MIN = 32;
         public const int HI_HAT_PEDAL_HIT_MIN = 31;
         public const int PLAYABLE_LANE_PROTECTION_MIN = 30;

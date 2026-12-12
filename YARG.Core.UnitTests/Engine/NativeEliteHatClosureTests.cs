@@ -24,6 +24,10 @@ public sealed class NativeEliteHatClosureTests
         => Create(enabled, false, false, targets);
 
     private static EliteDrumsEngine Create(bool enabled, bool autoPedal, bool bot, params EliteDrumNote[] targets)
+        => Create(enabled, autoPedal, bot, 0, 0, targets);
+
+    private static EliteDrumsEngine Create(bool enabled, bool autoPedal, bool bot, byte early, byte late,
+        params EliteDrumNote[] targets)
     {
         var notes = new[] { Note(EliteDrumPad.Snare, .5) }.Concat(targets)
             .Append(Note(EliteDrumPad.Ride, 2)).ToList();
@@ -39,7 +43,7 @@ public sealed class NativeEliteHatClosureTests
         var parameters = new DrumsEngineParameters(preset.HitWindow, preset.MaxMultiplier,
             preset.StarMultiplierThresholds, preset.SoloBonusStarMultiplierThresholds, preset.Mode,
             preset.NoStarPowerOverlap, preset.EnableLanes, hiHatClosureSuppression: enabled,
-            stompSatisfiesSplash: false);
+            stompSatisfiesSplash: false, clatterEarlyMs: early, clatterLateMs: late);
         var engine = new EliteDrumsEngine(new(Instrument.EliteDrums, Difficulty.Expert, notes, new(), new()),
             sync, parameters, bot, true, autoPedal);
         engine.Update(-1);
@@ -52,6 +56,37 @@ public sealed class NativeEliteHatClosureTests
     {
         var input = GameInput.Create(time, action, value);
         engine.QueueInput(ref input);
+    }
+
+    [TestCase(-45, 50, 15, 0)]
+    [TestCase(-45, 40, 15, 1)]
+    [TestCase(12, 50, 15, 0)]
+    [TestCase(12, 50, 10, 1)]
+    public void ClatterWindowsRespectEachDirection(int deltaMs, int early, int late, int overhits)
+    {
+        var pedal = Note(EliteDrumPad.HatPedal, 1);
+        var engine = Create(true, false, false, (byte)early, (byte)late, pedal);
+        double strike = 1 + deltaMs * .001;
+        if (deltaMs < 0) Queue(engine, strike, EliteDrumsAction.EliteOpenHiHat);
+        Queue(engine, 1, EliteDrumsAction.EliteStomp);
+        if (deltaMs >= 0) Queue(engine, strike, EliteDrumsAction.EliteClosedHiHat);
+        engine.Update(1.2);
+        Assert.That(pedal.WasHit, Is.True);
+        Assert.That(engine.EngineStats.Overhits, Is.EqualTo(overhits));
+    }
+
+    [Test]
+    public void ClatterDoesNotConsumeTheHandInAnOpenHatAndPedalChord()
+    {
+        var pedal = Note(EliteDrumPad.HatPedal, 1);
+        var hand = Note(EliteDrumPad.HiHat, 1, EliteDrumsHatState.Open);
+        pedal.AddChildNote(hand);
+        var engine = Create(true, false, false, 50, 15, pedal);
+        Queue(engine, .965, EliteDrumsAction.EliteOpenHiHat);
+        Queue(engine, 1, EliteDrumsAction.EliteStomp);
+        engine.Update(1.2);
+        Assert.That(pedal.WasHit && hand.WasHit, Is.True);
+        Assert.That(engine.EngineStats.Overhits, Is.Zero);
     }
 
     [TestCase("CNS")]
