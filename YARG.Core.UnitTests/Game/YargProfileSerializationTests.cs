@@ -171,6 +171,16 @@ public sealed class YargProfileSerializationTests
         Assert.That(saved.MoveThinBands, Is.True);
     }
 
+    [Test]
+    public void TriangleRowsPreserveIndependentWidthAndMotionSettings()
+    {
+        var profile = new YargProfile { EliteRows = EliteRowArrangement.Triangles, ReduceTriangleGems = true };
+        var saved = JsonConvert.DeserializeObject<YargProfile>(JsonConvert.SerializeObject(profile))!;
+        Assert.That(saved.EliteRows, Is.EqualTo(EliteRowArrangement.Triangles));
+        Assert.That(saved.ReduceTriangleGems, Is.True);
+        Assert.That(saved.MoveThinBands, Is.False);
+    }
+
     [TestCase("1")]
     [TestCase("\"Staggered\"")]
     public void RetiredStaggeredRowsLoadAndSaveAsSplitBands(string value)

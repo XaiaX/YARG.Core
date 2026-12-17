@@ -18,7 +18,7 @@ namespace YARG.Core.Game
     public enum EliteKickBeaterCue { Off, Always, FullMultiplier }
     public enum ElitePedalMode { Required, Optional, Removed }
     public enum EliteHiHatMapping { SeparateNotes, StrikeAndPedalReport, StrikeAndLivePedal, Mixed }
-    public enum EliteRowArrangement { Single, Staggered, ThinBands }
+    public enum EliteRowArrangement { Single, Staggered, ThinBands, Triangles }
     public enum EliteMarkerFrequency { DuringExpansion, Always, Never }
     public enum EliteFretGradient { Interlocking, Vertical, Diagonal }
     public enum EliteFretActivityMode { Off, FullyDynamic, HybridDynamic }
@@ -58,6 +58,7 @@ namespace YARG.Core.Game
         public bool AnchorFrets;
         public bool CompactFlamGems;
         public bool MoveThinBands;
+        public bool ReduceTriangleGems;
         public bool FullRowHiHat;
         public bool CymbalsLeftOfDrums;
 

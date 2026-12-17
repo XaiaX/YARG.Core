@@ -11,8 +11,12 @@ namespace YARG.Core.Game
         /// <summary>Fixed native visual positions. Lefty changes placement, not these color identities.</summary>
         public enum EliteDrumsFret { Kick, Snare, Hat, LeftCrashTom1, RideTom2, RightCrashTom3, DoubleKick }
 
-        public partial class EliteDrumsColors : IFretColorProvider, IBinarySerializable
+        public partial class EliteDrumsColors : DrumKickColors, IFretColorProvider, IBinarySerializable
         {
+            public EliteDrumsColors() : base(.8f)
+            {
+            }
+
             public Color SnareNote = DefaultRed;
             public Color HatIndifferentNote = DefaultYellowCymbal;
             public Color HatOpenNote = DefaultYellowCymbal;
@@ -23,23 +27,6 @@ namespace YARG.Core.Game
             public Color Tom1Note = DefaultBlue;
             public Color Tom2Note = DefaultOrange;
             public Color Tom3Note = DefaultGreen;
-            [SettingType(SettingType.Slider)]
-            [SettingRange(0f, 1f)]
-            public float NormalKickGlow = 0.8f;
-            [SettingType(SettingType.Slider)]
-            [SettingRange(0f, 1f)]
-            public float StarPowerKickGlow = 0.8f;
-
-            [SettingType(SettingType.Slider)]
-            [SettingRange(0f, 1f)]
-            public float SecondKickGlow = 0.8f;
-            [SettingType(SettingType.Slider)]
-            [SettingRange(0f, 1f)]
-            public float StarPowerSecondKickGlow = 0.8f;
-            [SettingType(SettingType.Slider)]
-            [SettingRange(0f, 200f)]
-            public float AccentGlowPercent = 100f;
-
             private void LoadLegacyKickGlow(float percent)
             {
                 NormalKickGlow = StarPowerKickGlow = float.IsNaN(percent) || float.IsInfinity(percent)
@@ -101,6 +88,9 @@ namespace YARG.Core.Game
             [SettingType(SettingType.Slider)]
             [SettingRange(0f, 100f)]
             public float GhostShellBrightnessPercent = 100f;
+            [SettingType(SettingType.Slider)]
+            [SettingRange(0f, 1f)]
+            public float GhostStripEmission;
             public Color Miss = DefaultMiss;
             public Color Metal = DefaultMetal;
             public Color MetalStarPower = DefaultMetalStarPower;

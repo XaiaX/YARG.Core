@@ -36,6 +36,8 @@ public class EliteDrumsColorProfileTests
     public void FiestaKeepsTheChartingPaletteAcrossLayoutsAndCopies()
     {
         var fiesta = ColorProfile.Fiesta;
+        Assert.That(fiesta.Name, Is.EqualTo("Quincena Fiesta"));
+        Assert.That(fiesta.Id, Is.EqualTo(new ColorProfile("Fourteen Night Fiesta", true).Id));
         var kit = fiesta.EliteDrums;
         Assert.That(ColorProfile.Elite.EliteDrums.Metal, Is.EqualTo(ColorProfile.DefaultMetal));
         Assert.That(ColorProfile.Elite.EliteDrums.MetalStarPower, Is.EqualTo(ColorProfile.DefaultMetalStarPower));
@@ -144,16 +146,78 @@ public class EliteDrumsColorProfileTests
     }
 
     [Test]
+    public void ClassicKickGlowsRoundTripIndependentlyAndRespectTheV12Boundary()
+    {
+        var source = new ColorProfile("Kicks");
+        source.FourLaneDrums.AccentGlowPercent = 0f;
+        source.FiveLaneDrums.AccentGlowPercent = 175f;
+        source.FourLaneDrums.NormalKickGlow = .1f;
+        source.FourLaneDrums.StarPowerKickGlow = .2f;
+        source.FourLaneDrums.SecondKickGlow = .3f;
+        source.FourLaneDrums.StarPowerSecondKickGlow = .4f;
+        source.FiveLaneDrums.NormalKickGlow = .5f;
+        source.FiveLaneDrums.StarPowerKickGlow = .6f;
+        source.FiveLaneDrums.SecondKickGlow = .7f;
+        source.FiveLaneDrums.StarPowerSecondKickGlow = .8f;
+        using var stream = new MemoryStream();
+        using var writer = new BinaryWriter(stream, Encoding.UTF8, true);
+        source.Serialize(writer);
+        long end = stream.Position;
+        using var reader = new BinaryReader(stream, Encoding.UTF8, true);
+        stream.Position = 0;
+        var restored = new ColorProfile("Restored");
+        restored.Deserialize(reader);
+        Assert.That(stream.Position, Is.EqualTo(end));
+        Assert.That(new[] { restored.FourLaneDrums.NormalKickGlow, restored.FourLaneDrums.StarPowerKickGlow,
+            restored.FourLaneDrums.SecondKickGlow, restored.FourLaneDrums.StarPowerSecondKickGlow,
+            restored.FiveLaneDrums.NormalKickGlow, restored.FiveLaneDrums.StarPowerKickGlow,
+            restored.FiveLaneDrums.SecondKickGlow, restored.FiveLaneDrums.StarPowerSecondKickGlow },
+            Is.EqualTo(new[] { .1f, .2f, .3f, .4f, .5f, .6f, .7f, .8f }));
+        Assert.That(restored.FourLaneDrums.AccentGlowPercent, Is.Zero);
+        Assert.That(restored.FiveLaneDrums.AccentGlowPercent, Is.EqualTo(175f));
+        stream.Position = 0;
+        writer.Write(14);
+        stream.Position = 0;
+        var v14 = new ColorProfile("Version 14");
+        v14.Deserialize(reader);
+        Assert.That(stream.Position, Is.EqualTo(end - 2 * sizeof(float)));
+        Assert.That(v14.FourLaneDrums.AccentGlowPercent, Is.EqualTo(100f));
+        Assert.That(v14.FiveLaneDrums.AccentGlowPercent, Is.EqualTo(100f));
+        stream.Position = 0;
+        writer.Write(13);
+        stream.Position = 0;
+        var previous = new ColorProfile("Previous");
+        previous.Deserialize(reader);
+        Assert.That(stream.Position, Is.EqualTo(end - 3 * sizeof(float)));
+        Assert.That(previous.EliteDrums.GhostStripEmission, Is.Zero);
+        stream.Position = 0;
+        writer.Write(12);
+        stream.Position = 0;
+        var legacy = new ColorProfile("Legacy");
+        legacy.Deserialize(reader);
+        Assert.That(stream.Position, Is.EqualTo(end - 11 * sizeof(float)));
+        Assert.That(legacy.FourLaneDrums.NormalKickGlow, Is.Zero);
+        Assert.That(legacy.FiveLaneDrums.StarPowerSecondKickGlow, Is.Zero);
+        Assert.That(legacy.EliteDrums.NormalKickGlow, Is.EqualTo(.8f));
+    }
+
+    [Test]
     public void Binary_V3AppendsAfterUnchangedClassicPayloadAndUsesCurrentHeader()
     {
         var source = new ColorProfile("source") { Version = 1 };
         SetDistinctColors(source.EliteDrums);
+        source.FiveFretGuitar.OpenNoteGlow = .15f;
+        source.FiveFretGuitar.OpenNoteStarPowerGlow = .25f;
+        source.FiveFretGuitar.OpenHopoGlow = .35f;
+        source.FiveFretGuitar.OpenHopoStarPowerGlow = .45f;
+        source.FiveFretGuitar.HopoGlowPercent = 150f;
         source.ProKeys.BlackNote = Color.Pink;
         source.EliteDrums.SecondKickGlow = .37f;
         source.EliteDrums.StarPowerSecondKickGlow = .77f;
         source.EliteDrums.AccentGlowPercent = 117f;
         source.EliteDrums.DrumHeadMatteBlend = .31f;
         source.EliteDrums.GhostShellBrightnessPercent = 42f;
+        source.EliteDrums.GhostStripEmission = .37f;
         source.EliteDrums.NormalKickGlow = 0.2f;
         source.EliteDrums.StarPowerKickGlow = 1f;
         using var stream = new MemoryStream();
@@ -163,7 +227,7 @@ public class EliteDrumsColorProfileTests
         writer.Write(0x12345678);
         stream.Position = 0;
         using var reader = new BinaryReader(stream, Encoding.UTF8, true);
-        Assert.That(reader.ReadInt32(), Is.EqualTo(11));
+        Assert.That(reader.ReadInt32(), Is.EqualTo(15));
         Assert.That(reader.ReadString(), Is.EqualTo(source.Name));
         var classic = new ColorProfile("classic");
         classic.FiveFretGuitar.Deserialize(reader, 3);
@@ -172,15 +236,21 @@ public class EliteDrumsColorProfileTests
         classic.FiveLaneDrums.Deserialize(reader, 3);
         classic.ProKeys.Deserialize(reader, 3);
         Assert.That(classic.ProKeys.BlackNote.ToArgb(), Is.EqualTo(Color.Pink.ToArgb()));
-        Assert.That(end - stream.Position, Is.EqualTo(ColorFields.Length * sizeof(int) + 7 * sizeof(float)));
+        Assert.That(end - stream.Position, Is.EqualTo(ColorFields.Length * sizeof(int) + 23 * sizeof(float)));
         stream.Position = 0;
         var restored = new ColorProfile("restored");
         restored.Deserialize(reader);
         AssertColors(restored.EliteDrums, source.EliteDrums);
         Assert.That(restored.EliteDrums.SecondKickGlow, Is.EqualTo(.37f));
         Assert.That(restored.EliteDrums.StarPowerSecondKickGlow, Is.EqualTo(.77f));
+        Assert.That(restored.FiveFretGuitar.OpenNoteGlow, Is.EqualTo(.15f));
+        Assert.That(restored.FiveFretGuitar.OpenNoteStarPowerGlow, Is.EqualTo(.25f));
+        Assert.That(restored.FiveFretGuitar.OpenHopoGlow, Is.EqualTo(.35f));
+        Assert.That(restored.FiveFretGuitar.OpenHopoStarPowerGlow, Is.EqualTo(.45f));
+        Assert.That(restored.FiveFretGuitar.HopoGlowPercent, Is.EqualTo(150f));
         Assert.That(restored.EliteDrums.AccentGlowPercent, Is.EqualTo(117f));
         Assert.That(restored.EliteDrums.GhostShellBrightnessPercent, Is.EqualTo(42f));
+        Assert.That(restored.EliteDrums.GhostStripEmission, Is.EqualTo(.37f));
         Assert.That(restored.EliteDrums.DrumHeadMatteBlend, Is.EqualTo(.31f));
         Assert.That(restored.EliteDrums.StarPowerKickGlow, Is.EqualTo(1f));
         Assert.That(restored.EliteDrums.NormalKickGlow, Is.EqualTo(0.2f));
@@ -260,6 +330,8 @@ public class EliteDrumsColorProfileTests
         restored.Deserialize(reader);
         Assert.That(stream.Position, Is.EqualTo(boundary));
         Assert.That(reader.ReadInt32(), Is.EqualTo(0x12345678));
+        Assert.That(restored.FiveFretGuitar.HopoGlowPercent, Is.EqualTo(100f));
+        Assert.That(restored.FiveFretGuitar.OpenNoteGlow, Is.Zero);
         Assert.That(restored.EliteDrums.LeftCrashInputFret.ToArgb(), Is.EqualTo(Color.Pink.ToArgb()));
         Assert.That(restored.EliteDrums.Tom1InputFret.ToArgb(), Is.EqualTo(Color.Pink.ToArgb()));
         Assert.That(restored.EliteDrums.LeftCrashInputEffect.ToArgb(), Is.EqualTo(Color.Blue.ToArgb()));
@@ -299,7 +371,7 @@ public class EliteDrumsColorProfileTests
         restored.Serialize(upgradedWriter);
         upgraded.Position = 0;
         using var upgradedReader = new BinaryReader(upgraded);
-        Assert.That(upgradedReader.ReadInt32(), Is.EqualTo(11));
+        Assert.That(upgradedReader.ReadInt32(), Is.EqualTo(15));
     }
 
     // V1 lacked only these known V2 tails; preserve the original section order and ProKeys boundary.

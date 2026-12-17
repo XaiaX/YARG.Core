@@ -8,7 +8,49 @@ namespace YARG.Core.Game
 {
     public partial class ColorProfile : BasePreset, IBinarySerializable
     {
-        private const int COLOR_PROFILE_VERSION = 11;
+        private const int COLOR_PROFILE_VERSION = 15;
+
+        public abstract class DrumKickColors
+        {
+            [SettingType(SettingType.Slider)]
+            [SettingRange(0f, 1f)]
+            public float NormalKickGlow;
+            [SettingType(SettingType.Slider)]
+            [SettingRange(0f, 1f)]
+            public float StarPowerKickGlow;
+
+            [SettingType(SettingType.Slider)]
+            [SettingRange(0f, 1f)]
+            public float SecondKickGlow;
+            [SettingType(SettingType.Slider)]
+            [SettingRange(0f, 1f)]
+            public float StarPowerSecondKickGlow;
+
+            [SettingType(SettingType.Slider)]
+            [SettingRange(0f, 200f)]
+            public float AccentGlowPercent = 100f;
+
+            protected DrumKickColors(float defaultGlow = 0f)
+            {
+                NormalKickGlow = StarPowerKickGlow = SecondKickGlow = StarPowerSecondKickGlow = defaultGlow;
+            }
+
+            internal void WriteKickGlow(BinaryWriter writer)
+            {
+                writer.Write(NormalKickGlow);
+                writer.Write(StarPowerKickGlow);
+                writer.Write(SecondKickGlow);
+                writer.Write(StarPowerSecondKickGlow);
+            }
+
+            internal void ReadKickGlow(BinaryReader reader)
+            {
+                NormalKickGlow = reader.ReadSingle();
+                StarPowerKickGlow = reader.ReadSingle();
+                SecondKickGlow = reader.ReadSingle();
+                StarPowerSecondKickGlow = reader.ReadSingle();
+            }
+        }
 
         /// <summary>
         /// Interface that has methods that allows for generic fret color retrieval.
@@ -73,6 +115,16 @@ namespace YARG.Core.Game
             FiveLaneDrums.Serialize(writer);
             ProKeys.Serialize(writer);
             (EliteDrums ?? new EliteDrumsColors()).Serialize(writer);
+            writer.Write(FiveFretGuitar.OpenNoteGlow);
+            writer.Write(FiveFretGuitar.OpenNoteStarPowerGlow);
+            writer.Write(FiveFretGuitar.OpenHopoGlow);
+            writer.Write(FiveFretGuitar.OpenHopoStarPowerGlow);
+            writer.Write(FiveFretGuitar.HopoGlowPercent);
+            FourLaneDrums.WriteKickGlow(writer);
+            FiveLaneDrums.WriteKickGlow(writer);
+            writer.Write(EliteDrums?.GhostStripEmission ?? 0f);
+            writer.Write(FourLaneDrums.AccentGlowPercent);
+            writer.Write(FiveLaneDrums.AccentGlowPercent);
         }
 
         public void Deserialize(BinaryReader reader, int version = 0)
@@ -90,6 +142,22 @@ namespace YARG.Core.Game
             {
                 EliteDrums.Deserialize(reader, version);
             }
+            if (version >= 12)
+            {
+                FiveFretGuitar.OpenNoteGlow = reader.ReadSingle();
+                FiveFretGuitar.OpenNoteStarPowerGlow = reader.ReadSingle();
+                FiveFretGuitar.OpenHopoGlow = reader.ReadSingle();
+                FiveFretGuitar.OpenHopoStarPowerGlow = reader.ReadSingle();
+                FiveFretGuitar.HopoGlowPercent = reader.ReadSingle();
+            }
+            if (version >= 13)
+            {
+                FourLaneDrums.ReadKickGlow(reader);
+                FiveLaneDrums.ReadKickGlow(reader);
+            }
+            if (version >= 14) EliteDrums.GhostStripEmission = reader.ReadSingle();
+            FourLaneDrums.AccentGlowPercent = version >= 15 ? reader.ReadSingle() : 100f;
+            FiveLaneDrums.AccentGlowPercent = version >= 15 ? reader.ReadSingle() : 100f;
             Version = COLOR_PROFILE_VERSION;
         }
     }

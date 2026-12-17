@@ -23,7 +23,7 @@ namespace YARG.Core.Game
             DoubleKick
         }
 
-        public class FiveLaneDrumsColors : IFretColorProvider, IBinarySerializable
+        public class FiveLaneDrumsColors : DrumKickColors, IFretColorProvider, IBinarySerializable
         {
             #region Frets
 

@@ -23,6 +23,26 @@ namespace YARG.Core.Game
             [SettingRange(0f, 100f)]
             public float TapStripEmission = 0f;
 
+            [SettingType(SettingType.Slider)]
+            [SettingRange(0f, 1f)]
+            public float OpenNoteGlow = 0f;
+
+            [SettingType(SettingType.Slider)]
+            [SettingRange(0f, 1f)]
+            public float OpenNoteStarPowerGlow = 0f;
+
+            [SettingType(SettingType.Slider)]
+            [SettingRange(0f, 1f)]
+            public float OpenHopoGlow = 0f;
+
+            [SettingType(SettingType.Slider)]
+            [SettingRange(0f, 1f)]
+            public float OpenHopoStarPowerGlow = 0f;
+
+            [SettingType(SettingType.Slider)]
+            [SettingRange(0f, 200f)]
+            public float HopoGlowPercent = 100f;
+
             #endregion
 
             #region Frets
