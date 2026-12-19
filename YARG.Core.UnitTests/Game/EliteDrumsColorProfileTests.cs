@@ -33,6 +33,23 @@ public class EliteDrumsColorProfileTests
     }
 
     [Test]
+    public void QuincenaUsesTheExportedPaletteWithoutChangingElite()
+    {
+        var profile = ColorProfile.Fiesta;
+        var peach = Color.FromArgb(0xFF, 0x85, 0x51);
+        Assert.That(profile.FiveFretGuitar.MetalStarPower, Is.EqualTo(peach));
+        Assert.That(profile.FourLaneDrums.MetalStarPower, Is.EqualTo(peach));
+        Assert.That(profile.FiveLaneDrums.MetalStarPower, Is.EqualTo(peach));
+        Assert.That(profile.FourLaneDrums.YellowCymbal, Is.EqualTo(Color.FromArgb(0xBF, 0x9C, 0)));
+        Assert.That(profile.FiveLaneDrums.OrangeNote, Is.EqualTo(profile.FiveFretGuitar.OrangeNote));
+        Assert.That(profile.FiveFretGuitar.OpenNoteGlow, Is.EqualTo(0.3f));
+        Assert.That(profile.FiveFretGuitar.OpenHopoGlow, Is.EqualTo(0.2f));
+        Assert.That(profile.FourLaneDrums.NormalKickGlow, Is.EqualTo(0.3f));
+        Assert.That(profile.FiveLaneDrums.NormalKickGlow, Is.EqualTo(0.2f));
+        Assert.That(ColorProfile.Elite.FourLaneDrums.Metal, Is.EqualTo(Color.FromArgb(83, 83, 83)));
+    }
+
+    [Test]
     public void FiestaKeepsTheChartingPaletteAcrossLayoutsAndCopies()
     {
         var fiesta = ColorProfile.Fiesta;

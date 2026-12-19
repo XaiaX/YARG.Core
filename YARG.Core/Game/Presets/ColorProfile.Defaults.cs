@@ -158,12 +158,115 @@ namespace YARG.Core.Game
             return EliteCompact;
         }
 
-        public static readonly ColorProfile Fiesta = CreateFiestaColors("Fourteen Night Fiesta", Color.FromArgb(0x53, 0x53, 0x53), "Quincena Fiesta");
+        public static readonly ColorProfile Fiesta = CreateQuincenaColors();
         public static readonly ColorProfile Elite = CreateEliteColors();
+
+        private static ColorProfile CreateQuincenaColors()
+        {
+            var profile = CreateFiestaColors("Fourteen Night Fiesta", Color.FromArgb(0x53, 0x53, 0x53), "Quincena Fiesta");
+            var starPower = Color.FromArgb(0xD0, 0xF0, 0xFF);
+            var peach = Color.FromArgb(0xFF, 0x85, 0x51);
+
+            var guitar = profile.FiveFretGuitar;
+            guitar.TapStripEmission = 0f;
+            guitar.OpenNoteGlow = 0.3f;
+            guitar.OpenNoteStarPowerGlow = guitar.OpenHopoStarPowerGlow = 0.7f;
+            guitar.OpenHopoGlow = 0.2f;
+            guitar.HopoGlowPercent = 112f;
+            guitar.OpenFret = guitar.OpenFretInner = guitar.OpenParticles = Color.FromArgb(0xA0, 0x00, 0xFF);
+            guitar.OpenNote = Color.FromArgb(0xA0, 0x00, 0xFF);
+            guitar.GreenFret = guitar.GreenParticles = guitar.GreenNote = Color.FromArgb(0x00, 0xFF, 0x04);
+            guitar.RedFret = guitar.RedParticles = guitar.RedNote = Color.FromArgb(0xFF, 0x00, 0x00);
+            guitar.YellowFret = guitar.YellowParticles = guitar.YellowNote = Color.FromArgb(0xFF, 0xD0, 0x00);
+            guitar.BlueFret = guitar.BlueParticles = guitar.BlueNote = Color.FromArgb(0x00, 0x20, 0xF0);
+            guitar.OrangeFret = guitar.OrangeParticles = guitar.OrangeNote = Color.FromArgb(0xFF, 0x70, 0x00);
+            guitar.GreenFretInner = Color.FromArgb(0x40, 0xFF, 0x04);
+            guitar.RedFretInner = Color.FromArgb(0xF0, 0x20, 0x20);
+            guitar.YellowFretInner = Color.FromArgb(0xFF, 0xD0, 0x80);
+            guitar.BlueFretInner = Color.FromArgb(0x00, 0xBF, 0xFF);
+            guitar.OrangeFretInner = Color.FromArgb(0xFF, 0x80, 0x40);
+            guitar.OpenNoteStarPower = guitar.GreenNoteStarPower = guitar.RedNoteStarPower = starPower;
+            guitar.YellowNoteStarPower = guitar.BlueNoteStarPower = guitar.OrangeNoteStarPower = starPower;
+            guitar.OpenHopoNote = Color.FromArgb(0xFF, 0x00, 0xA0);
+            guitar.OpenHopoNoteStarPower = Color.FromArgb(0xA0, 0xC0, 0xC0);
+            guitar.Metal = Color.FromArgb(0x80, 0x80, 0x80);
+            guitar.MetalStarPower = peach;
+            guitar.Miss = Color.FromArgb(0x90, 0x90, 0x90);
+
+            var four = profile.FourLaneDrums;
+            four.KickFret = four.KickParticles = four.KickNote = Color.FromArgb(0xFF, 0x70, 0x00);
+            four.RedFret = four.RedParticles = four.RedDrum = Color.FromArgb(0xFF, 0x00, 0x00);
+            four.RedPadActivationNote = four.RedCymbalActivationNote = Color.FromArgb(0xFF, 0x00, 0x00);
+            four.YellowFret = four.YellowParticles = four.YellowDrum = Color.FromArgb(0xFF, 0xD0, 0x00);
+            four.BlueFret = four.BlueParticles = four.BlueDrum = Color.FromArgb(0x00, 0x20, 0xF0);
+            four.GreenFret = four.GreenParticles = four.GreenDrum = Color.FromArgb(0x00, 0xFF, 0x04);
+            four.RedCymbalFret = four.RedCymbalParticles = four.RedCymbal = Color.FromArgb(0xC0, 0x00, 0x00);
+            four.YellowCymbalFret = four.YellowCymbalParticles = four.YellowCymbal = Color.FromArgb(0xBF, 0x9C, 0x00);
+            four.BlueCymbalFret = four.BlueCymbalParticles = four.BlueCymbal = Color.FromArgb(0x00, 0x18, 0xB4);
+            four.GreenCymbalFret = four.GreenCymbalParticles = four.GreenCymbal = Color.FromArgb(0x00, 0xB0, 0x00);
+            four.DoubleKickFret = four.DoubleKickFretInner = four.DoubleKickParticles = Color.FromArgb(0xA0, 0x00, 0xFF);
+            four.DoubleKickNote = Color.FromArgb(0xA0, 0x00, 0xFF);
+            four.KickFretInner = Color.FromArgb(0xFF, 0x80, 0x40);
+            four.RedFretInner = Color.FromArgb(0xF0, 0x20, 0x20);
+            four.YellowFretInner = Color.FromArgb(0xFF, 0xD0, 0x80);
+            four.BlueFretInner = Color.FromArgb(0x00, 0xBF, 0xFF);
+            four.GreenFretInner = Color.FromArgb(0x40, 0xFF, 0x04);
+            four.RedCymbalFretInner = Color.FromArgb(0xB5, 0x18, 0x18);
+            four.YellowCymbalFretInner = Color.FromArgb(0xBF, 0x9C, 0x60);
+            four.BlueCymbalFretInner = Color.FromArgb(0x00, 0x8F, 0xBF);
+            four.GreenCymbalFretInner = Color.FromArgb(0x2C, 0xB0, 0x03);
+            four.KickStarpower = four.RedDrumStarpower = four.YellowDrumStarpower = starPower;
+            four.BlueDrumStarpower = four.GreenDrumStarpower = four.RedCymbalStarpower = starPower;
+            four.YellowCymbalStarpower = four.BlueCymbalStarpower = four.GreenCymbalStarpower = starPower;
+            four.DoubleKickStarpower = starPower;
+            four.KickActivationNote = Color.FromArgb(0xFF, 0xA5, 0x00);
+            four.YellowPadActivationNote = four.YellowCymbalActivationNote = Color.FromArgb(0xFF, 0xFF, 0x00);
+            four.BluePadActivationNote = four.BlueCymbalActivationNote = Color.FromArgb(0x00, 0xAA, 0xFF);
+            four.GreenPadActivationNote = four.GreenCymbalActivationNote = Color.FromArgb(0x00, 0xFF, 0x00);
+            four.DoubleKickActivationNote = Color.FromArgb(0xFF, 0x00, 0xFF);
+            four.GhostStripEmission = 0f;
+            four.Metal = four.Miss = Color.FromArgb(0x90, 0x90, 0x90);
+            four.MetalStarPower = peach;
+            four.NormalKickGlow = four.SecondKickGlow = 0.3f;
+            four.StarPowerKickGlow = four.StarPowerSecondKickGlow = 0.7f;
+            four.AccentGlowPercent = 113f;
+
+            var five = profile.FiveLaneDrums;
+            five.KickFret = five.KickFretInner = five.KickParticles = Color.FromArgb(0xA0, 0x00, 0xFF);
+            five.KickNote = Color.FromArgb(0xA0, 0x00, 0xFF);
+            five.RedFret = five.RedParticles = five.RedNote = Color.FromArgb(0xFF, 0x00, 0x00);
+            five.RedActivationNote = Color.FromArgb(0xFF, 0x00, 0x00);
+            five.YellowFret = five.YellowParticles = five.YellowNote = Color.FromArgb(0xFF, 0xD0, 0x00);
+            five.BlueFret = five.BlueParticles = five.BlueNote = Color.FromArgb(0x00, 0x20, 0xF0);
+            five.OrangeFret = five.OrangeParticles = five.OrangeNote = Color.FromArgb(0xFF, 0x70, 0x00);
+            five.GreenFret = five.GreenParticles = five.GreenNote = Color.FromArgb(0x00, 0xFF, 0x04);
+            five.DoubleKickFret = five.DoubleKickFretInner = five.DoubleKickParticles = Color.FromArgb(0xBF, 0xBF, 0xBF);
+            five.RedFretInner = Color.FromArgb(0xF0, 0x20, 0x20);
+            five.YellowFretInner = Color.FromArgb(0xFF, 0xD0, 0x80);
+            five.BlueFretInner = Color.FromArgb(0x00, 0xBF, 0xFF);
+            five.OrangeFretInner = Color.FromArgb(0xFF, 0x80, 0x40);
+            five.GreenFretInner = Color.FromArgb(0x40, 0xFF, 0x04);
+            five.DoubleKickNote = Color.FromArgb(0x20, 0x20, 0x20);
+            five.KickStarpower = five.RedStarpower = five.YellowStarpower = starPower;
+            five.BlueStarpower = five.OrangeStarpower = five.GreenStarpower = starPower;
+            five.DoubleKickStarpower = five.DoubleKickActivationNote = starPower;
+            five.KickActivationNote = Color.FromArgb(0xFF, 0x00, 0xFF);
+            five.YellowActivationNote = Color.FromArgb(0xFF, 0xFF, 0x00);
+            five.BlueActivationNote = Color.FromArgb(0x00, 0xAA, 0xFF);
+            five.OrangeActivationNote = Color.FromArgb(0xFF, 0xA5, 0x00);
+            five.GreenActivationNote = Color.FromArgb(0x00, 0xFF, 0x00);
+            five.GhostStripEmission = 0f;
+            five.Metal = five.Miss = Color.FromArgb(0x90, 0x90, 0x90);
+            five.MetalStarPower = peach;
+            five.NormalKickGlow = five.SecondKickGlow = 0.2f;
+            five.StarPowerKickGlow = five.StarPowerSecondKickGlow = 0.7f;
+            five.AccentGlowPercent = 100f;
+            return profile;
+        }
 
         private static ColorProfile CreateEliteColors()
         {
-            var profile = CreateFiestaColors("Elite", Fiesta.FourLaneDrums.Metal);
+            var profile = CreateFiestaColors("Elite", Color.FromArgb(0x53, 0x53, 0x53));
             var drums = profile.EliteDrums;
             drums.Metal = DefaultMetal;
             drums.HatIndifferentNote = Color.FromArgb(0xF8, 0xC8, 0x00);
