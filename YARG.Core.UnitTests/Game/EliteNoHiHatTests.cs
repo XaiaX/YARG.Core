@@ -164,6 +164,20 @@ public sealed class EliteNoHiHatTests
     }
 
     [Test]
+    public void ForgivenessWindowsRoundTripIndependentlyInProfileJson()
+    {
+        var profile = Profile();
+        Assert.That(profile.HiHatClosureWindowMs, Is.Null);
+        profile.HiHatClosureWindowMs = 40;
+        profile.HatClatterEarlyMs = 0;
+        profile.HatClatterLateMs = null;
+        var restored = JsonConvert.DeserializeObject<YargProfile>(JsonConvert.SerializeObject(profile))!;
+        Assert.That(restored.HiHatClosureWindowMs, Is.EqualTo(40));
+        Assert.That(restored.HatClatterEarlyMs, Is.Zero);
+        Assert.That(restored.HatClatterLateMs, Is.Null);
+    }
+
+    [Test]
     public void ProfileSettingsRoundTripInJsonAndReplayBinary()
     {
         var profile = Profile();

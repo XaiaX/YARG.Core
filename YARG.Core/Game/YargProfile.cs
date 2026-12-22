@@ -345,6 +345,7 @@ namespace YARG.Core.Game
 
         // Null inherits the installation default. Replays store the resolved engine parameters.
         public bool? HiHatClosureForgiveness;
+        public int? HiHatClosureWindowMs;
         public int? HatClatterEarlyMs;
         public int? HatClatterLateMs;
         public bool? LenientHatArticulation;

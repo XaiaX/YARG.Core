@@ -200,7 +200,8 @@ namespace YARG.Core.Game
                 DrumsEngineParameters.DrumMode mode, bool hiHatClosureSuppression = false,
                 bool lenientHiHatArticulation = false, bool alternateGhostScoring = false,
                 byte clatterEarlyMs = DrumsEngineParameters.DEFAULT_CLATTER_EARLY_MS,
-                byte clatterLateMs = DrumsEngineParameters.DEFAULT_CLATTER_LATE_MS)
+                byte clatterLateMs = DrumsEngineParameters.DEFAULT_CLATTER_LATE_MS,
+                double hiHatClosureWindow = DrumsEngineParameters.DEFAULT_HI_HAT_CLOSURE_WINDOW)
             {
                 var hitWindow = HitWindow.Create();
                 return new DrumsEngineParameters(
@@ -211,7 +212,7 @@ namespace YARG.Core.Game
                     mode,
                     NoStarPowerOverlap,
                     EnableLanes,
-                    hiHatClosureSuppression: hiHatClosureSuppression,
+                    hiHatClosureSuppression: hiHatClosureSuppression, hiHatClosureWindow: hiHatClosureWindow,
                     lenientHiHatArticulation: lenientHiHatArticulation,
                     alternateGhostScoring: alternateGhostScoring, clatterEarlyMs: clatterEarlyMs, clatterLateMs: clatterLateMs);
             }
