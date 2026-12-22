@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using YARG.Core.Chart;
 using YARG.Core.Engine.Drums;
+using YARG.Core.Engine.Drums.Engines;
 using YARG.Core.Game;
 using YARG.Core.Logging;
 
@@ -71,7 +72,7 @@ namespace YARG.Core.Engine
                 InstrumentDifficulty<TNoteType> instrumentDifficulty, int harmonyIndex, SongChart songChart,
                 int engineId, EngineManager manager, RockMeterPreset rockMeterPreset)
                 : base(engineId, harmonyIndex, manager, rockMeterPreset,
-                    GetUnisonPhrases(instrumentDifficulty, songChart, engine is DrumsEngine))
+                    GetUnisonPhrases(instrumentDifficulty, songChart, engine is DrumsEngine or EliteDrumsEngine))
             {
                 Engine = engine;
                 InstrumentDifficulty = instrumentDifficulty;

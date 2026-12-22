@@ -324,7 +324,18 @@ namespace YARG.Core.Engine
                         {
                             break;
                         }
-                        count += includeChildNotesInNoteCount ? note.ChildNotes.Count + 1 : 1;
+                        if (includeChildNotesInNoteCount && note is EliteDrumNote elite)
+                        {
+                            foreach (var member in elite.AllNotes)
+                            {
+                                if (!member.IsInvisibleTerminator)
+                                    count++;
+                            }
+                        }
+                        else
+                        {
+                            count += includeChildNotesInNoteCount ? note.ChildNotes.Count + 1 : 1;
+                        }
                     }
                     phrases.Add(new UnisonPhrase(sourceSection.PhraseRef, count));
                 }

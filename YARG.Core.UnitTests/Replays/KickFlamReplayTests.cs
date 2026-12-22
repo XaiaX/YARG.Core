@@ -45,7 +45,7 @@ public sealed class KickFlamReplayTests
         var prepared = DrumPlaybackPreparer.Prepare(chart, state, classicArticulationRuleset: (byte)ruleset);
         var times = prepared.Elite is { } elite ? elite.Notes.Select(n => n.Time) : prepared.Classic!.Notes.Select(n => n.Time);
         var inputs = bot ? Array.Empty<GameInput>() : times.SelectMany(time => ruleset == 2
-            ? new[] { GameInput.Create(time, EliteDrumsAction.Kick, .8f), GameInput.Create(time + .02, EliteDrumsAction.Kick, .8f) }
+            ? new[] { GameInput.Create(time, EliteDrumsAction.Kick, .1f), GameInput.Create(time + .02, EliteDrumsAction.Kick, .8f) }
             : new[] { GameInput.Create(time, EliteDrumsAction.Kick, .8f) }).ToArray();
         DrumsStats stats;
         if (eliteOutput)

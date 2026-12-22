@@ -1362,9 +1362,11 @@ public sealed class EliteFillEngineIntegrationV1Tests
         });
     }
 
-    [TestCase(false)]
-    [TestCase(true)]
-    public void DeferredFlamAcceptsOneFollowUpBeforeItsPrimaryCommit(bool flat)
+    [TestCase(false, .95f, .1f)]
+    [TestCase(true, .95f, .1f)]
+    [TestCase(false, .1f, .95f)]
+    [TestCase(true, .1f, .95f)]
+    public void DeferredFlamAcceptsOneFollowUpBeforeItsPrimaryCommit(bool flat, float first, float second)
     {
         var flam = NoteSpec.At(1.020, FourLaneDrumPad.YellowDrum, DrumNoteType.Accent);
         flam.DrumFlags = flat ? DrumNoteFlags.FlatFlam : DrumNoteFlags.Flam;
@@ -1372,8 +1374,8 @@ public sealed class EliteFillEngineIntegrationV1Tests
         int lifecycle = 0, followups = 0;
         engine.OnNoteHit += (_, _) => lifecycle++;
         engine.OnFlamFollowUp += (_, _, _, _) => followups++;
-        Hit(engine, 1.020, DrumsAction.YellowDrum, .95f);
-        Hit(engine, 1.030, DrumsAction.YellowDrum, .1f);
+        Hit(engine, 1.020, DrumsAction.YellowDrum, first);
+        Hit(engine, 1.030, DrumsAction.YellowDrum, second);
         Assert.That(notes.Notes[1].WasHit, Is.False);
         engine.Update(1.3);
         Assert.Multiple(() =>

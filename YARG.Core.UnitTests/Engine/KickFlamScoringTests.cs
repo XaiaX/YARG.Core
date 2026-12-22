@@ -58,6 +58,106 @@ public sealed class KickFlamScoringTests
     private static void Press(EliteDrumsEngine engine, double time, EliteDrumsAction action = EliteDrumsAction.Kick, float velocity = .8f)
     { var input = GameInput.Create(time, action, velocity); engine.QueueInput(ref input); engine.Update(time); }
 
+    [TestCase(DrumNoteType.Accent, .1f, .95f, true)]
+    [TestCase(DrumNoteType.Accent, .95f, .1f, true)]
+    [TestCase(DrumNoteType.Accent, .1f, .2f, false)]
+    [TestCase(DrumNoteType.Ghost, .1f, .95f, false)]
+    [TestCase(DrumNoteType.Ghost, .95f, .1f, false)]
+    [TestCase(DrumNoteType.Ghost, .1f, .2f, true)]
+    public void HandFlamUsesLouderStrikeOnce(DrumNoteType type, float first, float second, bool earnsBonus)
+    {
+        foreach (bool flat in new[] { false, true })
+        {
+            var classicNote = ClassicNote(flags: flat ? DrumNoteFlags.FlatFlam : DrumNoteFlags.Flam,
+                dynamics: type, pad: FourLaneDrumPad.RedDrum);
+            var eliteNote = EliteNote(flat: flat, dynamics: type, pad: EliteDrumNote.EliteDrumPad.Snare);
+            var classic = Classic(DrumsEngineParameters.DrumMode.ProFourLane, notes: new[] { classicNote });
+            var elite = Elite(notes: new[] { eliteNote });
+            Press(classic, 1, DrumsAction.RedDrum, first);
+            Press(elite, 1, EliteDrumsAction.EliteSnare, first);
+            Press(classic, 1.01, DrumsAction.RedDrum, second);
+            Press(elite, 1.01, EliteDrumsAction.EliteSnare, second);
+            Assert.That(classicNote.HitVelocity, Is.EqualTo(Math.Max(first, second)));
+            Assert.That(eliteNote.HitVelocity, Is.EqualTo(Math.Max(first, second)));
+            foreach (var stats in new[] { classic.EngineStats, elite.EngineStats })
+            {
+                Assert.That(stats.DynamicsBonus, Is.EqualTo(earnsBonus ? 25 : 0));
+                Assert.That(stats.AccentsHit, Is.EqualTo(earnsBonus && type == DrumNoteType.Accent ? 1 : 0));
+                Assert.That(stats.GhostsHit, Is.EqualTo(earnsBonus && type == DrumNoteType.Ghost ? 1 : 0));
+                Assert.That(stats.CommittedScore, Is.EqualTo(stats.NoteScore + stats.DynamicsBonus));
+                Assert.That(stats.Combo, Is.EqualTo(1));
+                Assert.That(stats.NotesHit, Is.EqualTo(1));
+                Assert.That(stats.Overhits, Is.Zero);
+            }
+        }
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void SingleSoftGhostFlamEarnsBonusAfterWindow(bool flat)
+    {
+        var note = EliteNote(flat: flat, dynamics: DrumNoteType.Ghost, pad: EliteDrumNote.EliteDrumPad.Snare);
+        var engine = Elite(notes: new[] { note });
+        Press(engine, 1, EliteDrumsAction.EliteSnare, .1f);
+        Assert.That(engine.EngineStats.DynamicsBonus, Is.Zero);
+        engine.Update(1.2);
+        Assert.That(engine.EngineStats.DynamicsBonus, Is.EqualTo(25));
+        Assert.That(engine.EngineStats.NoteScore, Is.EqualTo(flat ? 100 : 50));
+        Assert.That(engine.EngineStats.GhostsHit, Is.EqualTo(1));
+    }
+
+    [TestCase(0, 0)]
+    [TestCase(.000001, 25)]
+    public void GhostFlamUsesOnlyAFollowUpInsideItsOriginalWindow(double offset, int expectedBonus)
+    {
+        var note = ClassicNote(dynamics: DrumNoteType.Ghost, pad: FourLaneDrumPad.RedDrum);
+        var engine = Classic(DrumsEngineParameters.DrumMode.ProFourLane, notes: new[] { note, ClassicNote(3) });
+        double end = note.Time + engine.CalculateHitWindow().BackEnd;
+        Press(engine, 1, DrumsAction.RedDrum, .1f);
+        engine.Update(end);
+        Press(engine, end + offset, DrumsAction.RedDrum, .95f);
+        engine.Update(1.3);
+        Assert.That(engine.EngineStats.DynamicsBonus, Is.EqualTo(expectedBonus));
+    }
+
+    [Test]
+    public void LaterRealNoteOnSamePadClosesGhostWithoutChangingItsVelocity()
+    {
+        var ghost = EliteNote(dynamics: DrumNoteType.Ghost);
+        var engine = Elite(notes: new[] { ghost, EliteNote(1.05, flam: false) });
+        Press(engine, 1, velocity: .1f);
+        Press(engine, 1.04, velocity: .95f);
+        Assert.That(ghost.HitVelocity, Is.EqualTo(.1f));
+        Assert.That(engine.EngineStats.GhostsHit, Is.EqualTo(1));
+        Assert.That(engine.EngineStats.NotesHit, Is.EqualTo(2));
+    }
+
+    [Test]
+    public void DeferredAccentKeepsFirstMultiplierWhenAnotherPadRaisesCombo()
+    {
+        var notes = new List<EliteDrumNote>();
+        for (int i = 1; i <= 8; i++) notes.Add(EliteNote(i, flam: false));
+        notes.Add(EliteNote(9, dynamics: DrumNoteType.Accent));
+        notes.Add(EliteNote(9.01, flam: false, pad: EliteDrumNote.EliteDrumPad.Snare));
+        var engine = Elite(notes: notes.ToArray());
+        for (int i = 1; i <= 8; i++) Press(engine, i);
+        Press(engine, 9, velocity: .1f);
+        Press(engine, 9.01, EliteDrumsAction.EliteSnare);
+        int before = engine.EngineStats.CommittedScore;
+        Press(engine, 9.02, velocity: .95f);
+        Assert.That(engine.EngineStats.CommittedScore - before, Is.EqualTo(2 * 50 + 25));
+        Assert.That(engine.EngineStats.AccentsHit, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void LoudSecondEliteKickEarnsAccent()
+    {
+        var engine = Elite(notes: new[] { EliteNote(dynamics: DrumNoteType.Accent) });
+        Press(engine, 1, velocity: .1f);
+        Press(engine, 1.01, velocity: .95f);
+        Assert.That(engine.EngineStats.DynamicsBonus, Is.EqualTo(25));
+    }
+
     [TestCase(DrumsEngineParameters.DrumMode.NonProFourLane, 50)]
     [TestCase(DrumsEngineParameters.DrumMode.ProFourLane, 60)]
     [TestCase(DrumsEngineParameters.DrumMode.FiveLane, 50)]

@@ -63,11 +63,47 @@ public sealed class NativeEliteAutoPedalTests
         Assert.That(assisted, Is.EqualTo(1));
     }
 
+    [TestCase(false, false)]
+    [TestCase(false, true)]
+    [TestCase(true, false)]
+    [TestCase(true, true)]
+    public void PhraseEndRequiresAnUnbrokenPhrase(bool assisted, bool missStart)
+    {
+        var start = Note(EliteDrumNote.EliteDrumPad.Kick);
+        start.ActivateFlag(NoteFlags.StarPower | NoteFlags.StarPowerStart);
+        var end = Note(EliteDrumNote.EliteDrumPad.Snare, 2);
+        end.ActivateFlag(NoteFlags.StarPower | NoteFlags.StarPowerEnd);
+        if (assisted)
+        {
+            var pedal = Note(EliteDrumNote.EliteDrumPad.HatPedal, 2);
+            pedal.ActivateFlag(end.Flags);
+            end.AddChildNote(pedal);
+        }
+
+        var engine = Create(assisted, start, end);
+        int awards = 0;
+        int failures = 0;
+        engine.OnStarPowerPhraseHit += _ => awards++;
+        engine.OnStarPowerPhraseMissed += _ => failures++;
+        if (!missStart)
+            Queue(engine, 1, EliteDrumsAction.Kick);
+        engine.Update(1.5);
+        Queue(engine, 1.98, EliteDrumsAction.EliteSnare);
+        engine.Update(2.2);
+
+        Assert.That(end.WasFullyHit(), Is.True);
+        Assert.That(engine.EngineStats.AssistedPedalNotes, Is.EqualTo(assisted ? 1 : 0));
+        Assert.That(failures, Is.EqualTo(missStart ? 1 : 0));
+        Assert.That(awards, Is.EqualTo(missStart ? 0 : 1));
+        Assert.That(engine.EngineStats.StarPowerPhrasesHit, Is.EqualTo(awards));
+        Assert.That(engine.GetStarPowerBarAmount(), Is.EqualTo(missStart ? 0 : 0.25));
+    }
+
     [Test]
     public void AssistedPedalAloneDoesNotAwardStarPowerPhrase()
     {
         var pedal = Note(EliteDrumNote.EliteDrumPad.HatPedal);
-        pedal.Flags |= NoteFlags.StarPower | NoteFlags.StarPowerEnd;
+        pedal.ActivateFlag(NoteFlags.StarPower | NoteFlags.StarPowerEnd);
         var engine = Create(true, pedal);
         engine.Update(1);
         Assert.That(engine.EngineStats.StarPowerPhrasesHit, Is.Zero);

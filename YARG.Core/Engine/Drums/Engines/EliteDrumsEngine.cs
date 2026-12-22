@@ -20,6 +20,7 @@ namespace YARG.Core.Engine.Drums.Engines
         /// <summary>One optional second flam strike, without another note lifecycle or dynamics award.</summary>
         public Action<EliteDrumNote, EliteDrumsAction, float, bool>? OnFlamFollowUp;
 
+        private readonly FlamDynamics _flamDynamics;
         private readonly Dictionary<int, (EliteDrumNote Note, double Start, double End)> _pendingFlams = new();
 
         private bool IsScoringFlam(EliteDrumNote note) => note.IsHandFlam ||
@@ -41,6 +42,7 @@ namespace YARG.Core.Engine.Drums.Engines
             if (CurrentTime < pending.Start ||
                 (divisor > 1 ? !allowMisarticulated : !Matches(action, note))) return false;
             _pendingFlams.Remove(pad);
+            _flamDynamics.FollowUp(pad, ref note.HitVelocity, _velocity);
             bool bonus = !IsFlatHandFlam(note);
             if (bonus)
             {
@@ -81,6 +83,7 @@ namespace YARG.Core.Engine.Drums.Engines
             bool autoHiHatPedal = false, EliteDrumsLayoutPreset? cymbalLayout = null)
             : base(PrepareCymbals(chart, cymbalLayout, engineParameters.EliteCymbalMergePolicy), syncTrack, engineParameters, true, isBot)
         {
+            _flamDynamics = new FlamDynamics(EngineStats, AddScore);
             _autoHiHatPedal = autoHiHatPedal;
             if (EliteDrumsCymbalProjection.TryGetPair(cymbalLayout, engineParameters.EliteCymbalMergePolicy, out var pair))
                 _cymbalPair = pair;
@@ -158,6 +161,7 @@ namespace YARG.Core.Engine.Drums.Engines
             _resolvingAuthoredContinuation = false;
             _authoredLanes?.Reset();
             ResetRollCandidates();
+            _flamDynamics?.Reset();
             _pendingFlams?.Clear();
             ResetHiHatClosures();
             ResetHiHatSustains();
@@ -233,6 +237,7 @@ namespace YARG.Core.Engine.Drums.Engines
         {
             ResolveAuthoredCadence(time);
             ResolvePedalsThrough(time);
+            _flamDynamics.Expire(time);
         }
 
         private void ResolveAuthoredCadenceBefore(double time)
@@ -344,7 +349,7 @@ namespace YARG.Core.Engine.Drums.Engines
                     // Assistance cannot earn a phrase on its own. If every other
                     // member of the ending chord was hit physically, however, this
                     // optional pedal must not prevent that completed chord's award.
-                    if (note.IsStarPowerEnd && note.ParentOrSelf.WasFullyHit())
+                    if (note.IsStarPower && note.IsStarPowerEnd && note.ParentOrSelf.WasFullyHit())
                     {
                         bool hasPhysicalSibling = false;
                         foreach (var member in note.ParentOrSelf.AllNotes)
@@ -583,10 +588,16 @@ namespace YARG.Core.Engine.Drums.Engines
         {
             bool bonus = !note.IsBigRockEnding && ApplyVelocity(note);
             HitNote(note, false, articulationDivisor);
+            int points = POINTS_PER_NOTE / 2 / articulationDivisor;
             OnPadHit?.Invoke(action, true, bonus, false, note.Dynamics, _velocity.GetValueOrDefault());
-            if (bonus)
+            if (note.HitVelocity.HasValue &&
+                FlamDynamics.CanFollowUpChangeBonus(note.IsGhost, bonus) &&
+                _pendingFlams.TryGetValue(note.Pad, out var pending) && pending.Note == note)
             {
-                int points = POINTS_PER_NOTE / 2 / articulationDivisor;
+                _flamDynamics.Defer(note.Pad, pending.End, note.IsGhost, EngineParameters.VelocityThreshold, points);
+            }
+            else if (bonus)
+            {
                 AddScore(points);
                 EngineStats.DynamicsBonus += points;
                 if (note.IsAccent) EngineStats.AccentsHit++;
@@ -705,6 +716,7 @@ namespace YARG.Core.Engine.Drums.Engines
             if (closedAsOpen) ForfeitHiHatSustain(note);
             // Every real hit consumes this pad exclusively, including score-free coda
             // notes which return before the ordinary note lifecycle below.
+            _flamDynamics.Resolve(note.Pad);
             _pendingFlams.Remove(note.Pad);
             if (CodaHasStarted && note.IsBigRockEnding)
             {
@@ -719,7 +731,7 @@ namespace YARG.Core.Engine.Drums.Engines
                 OnHiHatSustainStarted?.Invoke(startedHiHatSustain, CurrentTime);
             if (note.IsStarPower && EngineStats.IsStarPowerActive && EngineParameters.NoStarPowerOverlap)
                 StripStarPower(note);
-            if (note.IsStarPowerEnd && note.ParentOrSelf.WasFullyHit())
+            if (note.IsStarPower && note.IsStarPowerEnd && note.ParentOrSelf.WasFullyHit())
             {
                 AwardStarPower(note);
                 EngineStats.StarPowerPhrasesHit++;

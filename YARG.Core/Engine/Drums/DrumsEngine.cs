@@ -21,6 +21,7 @@ namespace YARG.Core.Engine.Drums
         /// <summary>A second physical strike without a second note lifecycle or dynamics award.</summary>
         public Action<DrumNote, DrumsAction, float, bool>? OnFlamFollowUp;
 
+        private readonly FlamDynamics _flamDynamics;
         private readonly Dictionary<int, (DrumNote Note, double Start, double End)> _pendingFlams = new();
         private sealed class PhysicalHit
         {
@@ -42,6 +43,7 @@ namespace YARG.Core.Engine.Drums
 
         private void ArmFlamFollowUp(DrumNote note)
         {
+            _flamDynamics.Resolve(note.Pad);
             _pendingFlams.Remove(note.Pad);
             if (!IsScoringFlam(note) || IsBot || CodaHasStarted && note.IsBigRockEnding) return;
             var window = CalculateEliteFillOrdinaryWindow(note);
@@ -66,6 +68,7 @@ namespace YARG.Core.Engine.Drums
             }
             else
             {
+                _flamDynamics.FollowUp(pad, ref pending.Note.HitVelocity, HitVelocity);
                 bool bonus = !IsFlatHandFlam(pending.Note);
                 if (bonus) AwardFlamUnit();
                 EngineStats.RecordFlamFollowUp(!bonus);
@@ -87,24 +90,32 @@ namespace YARG.Core.Engine.Drums
             ArmFlamFollowUp(note);
         }
 
-        protected void HitPhysicalNote(DrumNote note, DrumsAction action, float? velocity, bool openFollowUp = true)
+        protected void HitPhysicalNote(DrumNote note, DrumsAction action, float? velocity, float? followUpVelocity = null)
         {
             var previousAction = Action;
             var previousPad = PadHit;
             var previousVelocity = HitVelocity;
             Action = action;
             PadHit = note.Pad;
-            HitVelocity = velocity;
+            HitVelocity = followUpVelocity is float second && velocity is float first
+                ? Math.Max(first, second) : velocity;
             try
             {
                 if (note.WasHit || note.WasMissed) return;
-                bool bonus = !(CodaHasStarted && note.IsBigRockEnding) && ApplyVelocity(note);
+                float threshold = EngineParameters.VelocityThreshold;
+                bool bonus = !(CodaHasStarted && note.IsBigRockEnding) && ApplyVelocity(note, out threshold);
                 HitNote(note);
-                if (openFollowUp) ArmFlamFollowUp(note);
+                if (!followUpVelocity.HasValue) ArmFlamFollowUp(note);
+                const int velocityBonus = POINTS_PER_NOTE / 2;
                 OnPadHit?.Invoke(action, true, bonus, false, note.Type, velocity.GetValueOrDefault());
-                if (bonus)
+                if (note.HitVelocity.HasValue &&
+                    FlamDynamics.CanFollowUpChangeBonus(note.IsGhost, bonus) &&
+                    _pendingFlams.TryGetValue(note.Pad, out var pending) && pending.Note == note)
                 {
-                    const int velocityBonus = POINTS_PER_NOTE / 2;
+                    _flamDynamics.Defer(note.Pad, pending.End, note.IsGhost, threshold, velocityBonus);
+                }
+                else if (bonus)
+                {
                     AddScore(velocityBonus);
                     EngineStats.DynamicsBonus += velocityBonus;
                     if (note.IsAccent) EngineStats.AccentsHit++;
@@ -157,6 +168,7 @@ namespace YARG.Core.Engine.Drums
             DrumsEngineParameters engineParameters, bool isBot, bool isMidiDrumsInput)
             : base(chart, syncTrack, engineParameters, true, isBot)
         {
+            _flamDynamics = new FlamDynamics(EngineStats, AddScore);
             // ConversionOrigin is deliberately the only chart metadata consulted here.
             // Native and legacy charts therefore remain byte-for-byte on the old path.
             var physicalNoteList = new List<DrumNote>();
@@ -242,6 +254,7 @@ namespace YARG.Core.Engine.Drums
 
             IsKickLaneActive = false;
             KickLaneAutohitExpireTime = -1;
+            _flamDynamics?.Reset();
             _pendingFlams.Clear();
             _elitePhysicalHits.Clear();
 
@@ -297,7 +310,8 @@ namespace YARG.Core.Engine.Drums
                     if (ClassicArticulationsEnabled && _elitePhysicalHits.TryGetValue(commit.Note, out var physical))
                     {
                         _elitePhysicalHits.Remove(commit.Note);
-                        HitPhysicalNote(commit.Note, physical.Action, physical.Velocity, !physical.FollowUpConsumed);
+                        HitPhysicalNote(commit.Note, physical.Action, physical.Velocity,
+                            physical.FollowUpConsumed ? physical.FollowUpVelocity : null);
                         if (physical.FollowUpConsumed && !(CodaHasStarted && commit.Note.IsBigRockEnding))
                         {
                             bool bonus = !IsFlatHandFlam(commit.Note);
@@ -459,6 +473,7 @@ namespace YARG.Core.Engine.Drums
             }
 
             note.SetHitState(true, false);
+            _flamDynamics.Resolve(note.Pad);
             _pendingFlams.Remove(note.Pad);
             if (!activationAutoHit && PadHit is null && note.IsLane)
             {
@@ -558,8 +573,9 @@ namespace YARG.Core.Engine.Drums
             return true;
         }
 
-        protected bool ApplyVelocity(DrumNote hitNote)
+        private bool ApplyVelocity(DrumNote hitNote, out float awardThreshold)
         {
+            awardThreshold = EngineParameters.VelocityThreshold;
             // Neutral notes cannot award bonus points here
             if (hitNote.IsNeutral)
             {
@@ -581,7 +597,6 @@ namespace YARG.Core.Engine.Drums
             hitNote.HitVelocity = lastInputVelocity;
 
             // Apply bonus points from successful ghost / accent note hits
-            float awardThreshold = EngineParameters.VelocityThreshold;
             float situationalVelocityWindow = EngineParameters.SituationalVelocityWindow;
 
             var compareNote = hitNote.PreviousNote;
@@ -643,6 +658,8 @@ namespace YARG.Core.Engine.Drums
 
             return awardVelocityBonus;
         }
+
+        protected override void AfterFrameUpdate(double time) => _flamDynamics.Expire(time);
 
         protected override void GenerateQueuedUpdates(double nextTime)
         {
