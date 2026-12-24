@@ -20,7 +20,7 @@ public sealed class NativeEliteConcurrentLaneTests
 {
     private static EliteDrumsEngine Create(InstrumentDifficulty<EliteDrumNote> difficulty)
     {
-        var sync = new SyncTrack(480);
+        var sync = new SyncTrack(RESOLUTION);
         sync.Tempos.Add(new TempoChange(120, 0, 0));
         var parameters = EnginePreset.Default.Drums.Create([1f, 2f, 3f, 4f, 5f, 6f],
             [1f, 2f, 3f, 4f, 5f, 6f], DrumsEngineParameters.DrumMode.ProFourLane);
@@ -122,9 +122,9 @@ public sealed class NativeEliteConcurrentLaneTests
         var engine = Create(chart);
         var overhits = new List<double>();
         engine.OnOverhit += () => overhits.Add(engine.CurrentTime);
-        Play(engine, (1.25, action), (1.26, EliteDrumsAction.EliteTom2), (2.25, action));
+        Play(engine, (1.25, action), (1.26, EliteDrumsAction.EliteTom2), (2.25, action), (2.34, action));
 
-        Assert.That(overhits, Is.EqualTo(new[] { 1.26, 2.25 }));
+        Assert.That(overhits, Is.EqualTo(new[] { 1.26, 2.34 }));
         Assert.That(Members(chart, pad).All(note => note.WasMissed), Is.True,
             "Striking between members must not enter the lane or award any missed gems.");
     }

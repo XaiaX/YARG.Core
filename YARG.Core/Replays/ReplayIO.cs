@@ -69,7 +69,8 @@ namespace YARG.Core.Replays
         // v25 freezes merged-cymbal playable targets and equivalent physical inputs.
         // v31 freezes pedal closures satisfying either stomp or splash gems.
         // v32 freezes corrected stem routing and generated Elite disco conversion.
-        private const int ENGINE_VERSION = 18;
+        // Engine 19 protects Elite rolls through their authored marker tails.
+        private const int ENGINE_VERSION = 19;
 
         public static (ReplayReadResult Result, ReplayInfo Info, ReplayData Data) TryDeserialize(string path, ReplayReadOptions replayOptions)
         {

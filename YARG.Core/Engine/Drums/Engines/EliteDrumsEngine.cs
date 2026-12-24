@@ -67,6 +67,7 @@ namespace YARG.Core.Engine.Drums.Engines
         private readonly bool _autoHiHatPedal;
         private readonly EliteDrumsCymbalPair? _cymbalPair;
         private readonly NativeEliteAuthoredLaneMap _authoredLanes;
+        public IReadOnlyList<EliteDrumsPlayableLaneSegment> PlayableLaneSegments => _authoredLanes.Segments;
         // Preserve chart parent/child order and identity, including projected/chord members.
         // Only membership is prepared at load; deadlines and coverage are evaluated live.
         private readonly List<(EliteDrumNote Note, double ParentTime)> _rollCandidates = new();
@@ -87,7 +88,7 @@ namespace YARG.Core.Engine.Drums.Engines
             _autoHiHatPedal = autoHiHatPedal;
             if (EliteDrumsCymbalProjection.TryGetPair(cymbalLayout, engineParameters.EliteCymbalMergePolicy, out var pair))
                 _cymbalPair = pair;
-            _authoredLanes = new NativeEliteAuthoredLaneMap(chart, engineParameters.HitWindow.LaneAutohitWindow,
+            _authoredLanes = new NativeEliteAuthoredLaneMap(chart, syncTrack, engineParameters.HitWindow.LaneAutohitWindow,
                 engineParameters.HitWindow.LaneProximityProtectionWindow, note =>
                 {
                     double window = EngineParameters.HitWindow.CalculateHitWindow(GetAverageNoteDistance(note));

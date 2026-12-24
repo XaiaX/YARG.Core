@@ -37,7 +37,9 @@ namespace YARG.Core.Engine.Drums
         private readonly double _laneProximityProtectionWindow;
         private EliteFillBarrierWindow? _barrier;
         private readonly AuthoredHandCadence _handCadence;
-        public NativeEliteAuthoredLaneMap(InstrumentDifficulty<EliteDrumNote> chart, double laneAutohitWindow,
+        public IReadOnlyList<EliteDrumsPlayableLaneSegment> Segments { get; }
+
+        public NativeEliteAuthoredLaneMap(InstrumentDifficulty<EliteDrumNote> chart, SyncTrack sync, double laneAutohitWindow,
             double laneProximityProtectionWindow,
             Func<EliteDrumNote, (double FrontEnd, double BackEnd)> ordinaryWindow, bool unionPhysicalTargets = false,
             bool allowLateEntry = false, bool protectPlayableIntervals = false)
@@ -50,8 +52,8 @@ namespace YARG.Core.Engine.Drums
             _laneProximityProtectionWindow = laneProximityProtectionWindow;
             _laneAutohitWindow = laneAutohitWindow;
             _allowLateEntry = allowLateEntry;
-            var segments = unionPhysicalTargets ? EliteDrumsPlayableLaneSegments.ResolvePhysical(chart) :
-                EliteDrumsPlayableLaneSegments.Resolve(chart);
+            var segments = EliteDrumsPlayableLaneSegments.ResolveForPlayback(chart, sync, unionPhysicalTargets);
+            Segments = segments;
             if (protectPlayableIntervals)
             {
                 _protectedSegmentsByPad = segments.GroupBy(segment => segment.Pad)
@@ -78,8 +80,8 @@ namespace YARG.Core.Engine.Drums
             }
             _handCadence = new AuthoredHandCadence(segments.Where(segment => IsHand(segment.Pad))
                 .Select(segment => new AuthoredHandCadence.Lane(segment.Pad, segment.Members.Select(n => n.Time).ToArray(),
-                    segment.StartTime + ordinaryWindow(segment.Members[0]).FrontEnd,
-                    segment.EndTime + ordinaryWindow(segment.Members[^1]).BackEnd)));
+                    segment.Members[0].Time + ordinaryWindow(segment.Members[0]).FrontEnd,
+                    segment.Members[^1].Time + ordinaryWindow(segment.Members[^1]).BackEnd)));
         }
 
         // Membership is immutable for this projected chart; cadence/entry state is not.
@@ -136,19 +138,22 @@ namespace YARG.Core.Engine.Drums
 
         public bool ProtectStrike(int pad, double time)
         {
+            // Pedal movement is already free. Marker padding must not waive a sustain closure.
+            bool useMarker = pad != (int) EliteDrumNote.EliteDrumPad.HatPedal;
             bool protectedStrike = false;
             foreach (var lane in _lanes)
             {
                 if (!lane.Entered || !lane.EnteredTargets.Contains(pad) || time < lane.EntryTime) continue;
                 foreach (var segment in lane.Segments)
                 {
-                    if (segment.Pad != pad || time < segment.StartTime && !segment.Members[0].WasHit) continue;
-                    if (segment.Members[^1].WasHit && time > segment.EndTime)
+                    if (segment.Pad != pad || time < segment.Members[0].Time && !segment.Members[0].WasHit) continue;
+                    if (segment.Members[^1].WasHit && time > segment.Members[^1].Time)
                     {
-                        protectedStrike |= time - segment.EndTime < _laneProximityProtectionWindow;
+                        double end = useMarker ? segment.EndTime : segment.Members[^1].Time;
+                        protectedStrike |= time <= end || time - end < _laneProximityProtectionWindow;
                         continue;
                     }
-                    if (time > EliteFillPolicyV1.Default.DeadlineAt(segment.EndTime).GraceUntil) continue;
+                    if (time > EliteFillPolicyV1.Default.DeadlineAt(segment.Members[^1].Time).GraceUntil) continue;
                     // Protection follows a physical activity interval, never a synthetic
                     // same-pad bridge across another target. Entry persists for covered
                     // returns, while barriers still govern automatic source continuation.
@@ -158,18 +163,20 @@ namespace YARG.Core.Engine.Drums
                     protectedStrike = true;
                 }
             }
-            return protectedStrike || ProtectsPlayableInterval(pad, time);
+            return protectedStrike || ProtectsPlayableInterval(pad, time, useMarker);
         }
 
         // Physical lane bounds protect extra strikes independently of entrance and scoring cadence.
-        public bool ProtectsPlayableInterval(int pad, double time)
+        public bool ProtectsPlayableInterval(int pad, double time, bool includeMarker = false)
         {
             if (_protectedSegmentsByPad == null || !_protectedSegmentsByPad.TryGetValue(pad, out var segments))
                 return false;
             foreach (var segment in segments)
             {
                 if (time < segment.StartTime) break;
-                if (time <= segment.EndTime) return true;
+                if (time > segment.EndTime) continue;
+                // A pedal closure can still break a sustain outside the actual playable members.
+                if (includeMarker || time >= segment.Members[0].Time && time <= segment.Members[^1].Time) return true;
             }
             return false;
         }

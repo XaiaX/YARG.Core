@@ -331,6 +331,33 @@ public sealed class NativeEliteAuthoredLaneTests
     }
 
     [Test]
+    public void AlternatingCrashesProtectBothTailsWithoutScoringTheExtraStrike()
+    {
+        var left = Member(EliteDrumNote.EliteDrumPad.LeftCrash, 1, 0);
+        var right = Member(EliteDrumNote.EliteDrumPad.RightCrash, 1.05, 1);
+        var lastLeft = Member(EliteDrumNote.EliteDrumPad.LeftCrash, 1.1, 2);
+        var lastRight = Member(EliteDrumNote.EliteDrumPad.RightCrash, 1.15, 3);
+        var chart = new InstrumentDifficulty<EliteDrumNote>(Instrument.EliteDrums, Difficulty.Expert,
+            new([left.note, right.note, lastLeft.note, lastRight.note]), new(), new());
+        chart.SetEliteDrumNativeAuthoredLaneRecords([
+            new EliteDrumNativeAuthoredLaneRecord(0, PhraseType.EliteDrums_LeftCrashLane,
+                960, 1152, [left.source, lastLeft.source]),
+            new EliteDrumNativeAuthoredLaneRecord(1, PhraseType.EliteDrums_RightCrashLane,
+                960, 1152, [right.source, lastRight.source])
+        ]);
+        var engine = Engine(chart);
+        Strike(engine, 1, EliteDrumsAction.EliteLeftCrash);
+        Strike(engine, 1.05, EliteDrumsAction.EliteRightCrash);
+        Strike(engine, 1.1, EliteDrumsAction.EliteLeftCrash);
+        Strike(engine, 1.19, EliteDrumsAction.EliteLeftCrash);
+        Assert.That(engine.EngineStats.NotesHit, Is.EqualTo(3));
+        engine.Update(1.4);
+        Assert.That(engine.EngineStats.Overhits, Is.Zero);
+        Assert.That(engine.EngineStats.Combo, Is.EqualTo(4));
+        Assert.That(lastRight.note.WasHit, Is.True);
+    }
+
+    [Test]
     public void EarlyFinalHitKeepsLaneProtectedUntilChartedEnd()
     {
         var first = Member(EliteDrumNote.EliteDrumPad.Snare, 1, 0);
@@ -349,9 +376,14 @@ public sealed class NativeEliteAuthoredLaneTests
         Strike(engine, 1.16, EliteDrumsAction.EliteSnare);
         Assert.That(engine.EngineStats.Overhits, Is.Zero,
             "The lane still protects its pad until the final note's charted time.");
+        // The final gem is at 1.2s but the marker ends at tick 1300 (1.354s).
         Strike(engine, 1.3, EliteDrumsAction.EliteSnare);
+        Strike(engine, 1.43, EliteDrumsAction.EliteSnare);
+        Assert.That(engine.EngineStats.Overhits, Is.Zero);
+        Assert.That(engine.EngineStats.NotesHit, Is.EqualTo(2));
+        Strike(engine, 1.44, EliteDrumsAction.EliteSnare);
         Assert.That(engine.EngineStats.Overhits, Is.EqualTo(1),
-            "After the lane ends, an unmatched strike is an overhit again.");
+            "The 80 ms grace period expires relative to the authored marker.");
     }
 
     [Test]

@@ -16,14 +16,14 @@ namespace YARG.Core.Chart
         public double EndTime { get; }
 
         internal EliteDrumsPlayableLaneSegment(EliteDrumNativeAuthoredLaneRecord record,
-            IEnumerable<EliteDrumNote> members)
+            IEnumerable<EliteDrumNote> members, double? startTime, double? endTime)
         {
             var notes = members.ToArray();
             AuthoredRecords = Array.AsReadOnly(new[] { record });
             Pad = notes[0].Pad;
             Members = Array.AsReadOnly(notes);
-            StartTime = notes[0].Time;
-            EndTime = notes[^1].Time;
+            StartTime = startTime ?? notes[0].Time;
+            EndTime = endTime ?? notes[^1].Time;
         }
         internal EliteDrumsPlayableLaneSegment(IEnumerable<EliteDrumsPlayableLaneSegment> segments)
         {
@@ -33,8 +33,8 @@ namespace YARG.Core.Chart
             AuthoredRecords = Array.AsReadOnly(parts.SelectMany(segment => segment.AuthoredRecords).Distinct().ToArray());
             Pad = notes[0].Pad;
             Members = Array.AsReadOnly(notes);
-            StartTime = notes[0].Time;
-            EndTime = notes[^1].Time;
+            StartTime = parts.Min(part => part.StartTime);
+            EndTime = parts.Max(part => part.EndTime);
         }
 
     }
@@ -42,7 +42,18 @@ namespace YARG.Core.Chart
     /// <summary>Shared by native judging and rendering, including half-open practice slices.</summary>
     public static class EliteDrumsPlayableLaneSegments
     {
-        public static IReadOnlyList<EliteDrumsPlayableLaneSegment> Resolve(InstrumentDifficulty<EliteDrumNote> chart)
+        public static IReadOnlyList<EliteDrumsPlayableLaneSegment> Resolve(InstrumentDifficulty<EliteDrumNote> chart) =>
+            ResolveSegments(chart, null);
+
+        internal static IReadOnlyList<EliteDrumsPlayableLaneSegment> ResolveForPlayback(
+            InstrumentDifficulty<EliteDrumNote> chart, SyncTrack sync, bool merge)
+        {
+            var segments = ResolveSegments(chart, sync);
+            return merge ? Union(segments) : segments;
+        }
+
+        private static IReadOnlyList<EliteDrumsPlayableLaneSegment> ResolveSegments(
+            InstrumentDifficulty<EliteDrumNote> chart, SyncTrack? sync)
         {
             if (chart is null) throw new ArgumentNullException(nameof(chart));
             var sources = new Dictionary<EliteDrumSourceDefinition, EliteDrumNote>();
@@ -82,7 +93,12 @@ namespace YARG.Core.Chart
                 {
                     int end = start + 1;
                     while (end < members.Count && members[end].Pad == members[start].Pad) end++;
-                    segments.Add(new EliteDrumsPlayableLaneSegment(record, members.GetRange(start, end - start)));
+                    // Extend only the outside boundaries. A projected roll can switch pads mid-phrase.
+                    double? from = start == 0 && record.StartTick < members[0].Tick
+                        ? sync?.TickToTime(record.StartTick) : null;
+                    double? to = end == members.Count && record.EndTick > members[^1].Tick
+                        ? sync?.TickToTime(record.EndTick) : null;
+                    segments.Add(new EliteDrumsPlayableLaneSegment(record, members.GetRange(start, end - start), from, to));
                     start = end;
                 }
             }
@@ -102,15 +118,16 @@ namespace YARG.Core.Chart
             {
                 var current = new List<EliteDrumsPlayableLaneSegment>();
                 double end = double.NegativeInfinity;
-                foreach (var segment in pad.OrderBy(segment => segment.StartTime).ThenBy(segment => segment.EndTime))
+                // Marker tails must not join independent scoring intervals.
+                foreach (var segment in pad.OrderBy(segment => segment.Members[0].Time).ThenBy(segment => segment.Members[^1].Time))
                 {
-                    if (current.Count > 0 && segment.StartTime > end)
+                    if (current.Count > 0 && segment.Members[0].Time > end)
                     {
                         AddPhysicalInterval(result, current);
                         current.Clear();
                     }
                     current.Add(segment);
-                    end = current.Count == 1 ? segment.EndTime : Math.Max(end, segment.EndTime);
+                    end = current.Count == 1 ? segment.Members[^1].Time : Math.Max(end, segment.Members[^1].Time);
                 }
                 if (current.Count > 0) AddPhysicalInterval(result, current);
             }
