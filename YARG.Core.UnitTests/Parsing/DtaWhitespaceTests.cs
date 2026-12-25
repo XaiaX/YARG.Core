@@ -6,6 +6,22 @@ namespace YARG.Core.UnitTests.Parsing;
 
 public sealed class DtaWhitespaceTests
 {
+    [TestCase("context1167")]
+    [TestCase("custom_2_field")]
+    public void QuotedFieldNameWithDigitsPreservesFollowingNode(string name)
+    {
+        byte[] bytes = Encoding.UTF8.GetBytes($"('{name}') ('name' \"Example\")");
+        using var data = FixedArray<byte>.Alloc(bytes.Length);
+        bytes.AsSpan().CopyTo(data.Span);
+        var text = YARGDTAReader.Create(data);
+        Assert.That(YARGDTAReader.StartNode(ref text), Is.True);
+        Assert.That(YARGDTAReader.GetNameOfNode(ref text, false), Is.EqualTo(name));
+        YARGDTAReader.EndNode(ref text);
+        Assert.That(YARGDTAReader.StartNode(ref text), Is.True);
+        Assert.That(YARGDTAReader.GetNameOfNode(ref text, false), Is.EqualTo("name"));
+        Assert.That(YARGDTAReader.ExtractText(ref text), Is.EqualTo("Example"));
+    }
+
     [TestCase("\n")]
     [TestCase("\r\n")]
     [TestCase("\r")]
