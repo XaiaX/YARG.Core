@@ -40,6 +40,58 @@ public sealed class PackedExplicitSourceTests
         });
     }
 
+    [TestCase(SongScanScope.Songs)]
+    [TestCase(SongScanScope.All)]
+    public void FullRefreshReusesUnchangedPackageAndRebuildsOnSourceChanges(SongScanScope scope)
+    {
+        string update = Path.Combine(_root, "update.dta");
+        File.WriteAllText(update, Dta("First"));
+        Scan(scope, update);
+        using (File.Open(_package, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            Assert.That(Scan(scope, update).Name.ToString(), Is.EqualTo("First"));
+        }
+        File.WriteAllText(update, Dta("Other"));
+        Assert.That(Scan(scope, update).Name.ToString(), Is.EqualTo("Other"));
+        Assert.That(Scan(scope).Name.ToString(), Is.EqualTo("Packed base"));
+    }
+
+    [Test]
+    public void FullRefreshDetectsSameTimestampUpgradeMidiChange()
+    {
+        string upgrade = Path.Combine(_root, "upgrades.dta");
+        string midi = Path.Combine(_root, NODE + "_plus.mid");
+        File.WriteAllText(upgrade, Dta("Upgrade"));
+        File.WriteAllBytes(midi, Midi("PART ELITE_DRUMS", 75));
+        var timestamp = File.GetLastWriteTimeUtc(midi);
+        var first = Scan(upgrade: upgrade);
+        File.WriteAllBytes(midi, Midi("PART ELITE_DRUMS", 76));
+        File.SetLastWriteTimeUtc(midi, timestamp);
+        var revised = Scan(SongScanScope.Songs, upgrade: upgrade);
+        Assert.That(revised.Hash, Is.Not.EqualTo(first.Hash));
+        Assert.That(Scan(upgrade: upgrade, quick: true).Hash, Is.EqualTo(revised.Hash));
+        Assert.That(Scan().DrumSourcePresence.Elite, Is.EqualTo(DifficultyMask.None));
+    }
+
+    [Test]
+    public void FullRefreshRetriesMissingEntryWithoutRescanningItsNeighbors()
+    {
+        string dta = Dta("Valid") + "\n" + Dta("Absent").Replace(NODE, "absent");
+        WritePackage(_package, new Dictionary<string, byte[]>
+        {
+            ["songs/songs.dta"] = Encoding.UTF8.GetBytes(dta),
+            [$"songs/{NODE}/{NODE}.mid"] = Midi("PART BASS", 96),
+            [$"songs/{NODE}/{NODE}.mogg"] = BitConverter.GetBytes(RBCONEntry.UNENCRYPTED_MOGG)
+        });
+        Scan();
+        var observed = new System.Collections.Concurrent.ConcurrentBag<string>();
+        CacheHandler.ScanObservation = observed.Add;
+        Assert.That(Scan().Name.ToString(), Is.EqualTo("Valid"));
+        Assert.That(File.ReadAllText(BadSongsPath), Does.Contain("absent"));
+        Assert.That(observed, Does.Not.Contain("scan-summary:" + NODE));
+        Assert.That(observed, Does.Not.Contain("scan-fallback:" + NODE));
+    }
+
     [TearDown]
     public void TearDown()
     {
@@ -225,6 +277,12 @@ public sealed class PackedExplicitSourceTests
                 AssertComposition(packaged);
                 Assert.That(packaged.Hash, Is.EqualTo(loose.Hash));
             }
+            using (File.Open(_package, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                var warm = Scan(SongScanScope.Songs, sourcePair.Item1, sourcePair.Item2);
+                Assert.That(warm.Hash, Is.EqualTo(loose.Hash));
+            }
+            AssertComposition(Scan(update: sourcePair.Item1, upgrade: sourcePair.Item2, quick: true));
             var scoped = Scan(SongScanScope.Updates, sourcePair.Item1, sourcePair.Item2);
             AssertComposition(scoped);
             Assert.That(scoped.Hash, Is.EqualTo(loose.Hash));

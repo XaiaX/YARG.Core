@@ -354,26 +354,13 @@ namespace YARG.Core.Song
             return result == ScanResult.Success ? entry : new ScanUnexpected(result);
         }
 
+        internal override bool ValidateForScan() =>
+            AbridgedFileInfo.Validate(_location, _chartLastWrite) && SngFile.ValidateMatch(_location, _version);
+
         public static SngEntry? TryDeserialize(string baseDirectory, ref FixedArrayStream stream, CacheReadStrings strings)
         {
-            string relative = stream.ReadString();
-            string location = Path.Combine(baseDirectory, relative);
-            var lastWrite = DateTime.FromBinary(stream.Read<long>(Endianness.Little));
-            if (!AbridgedFileInfo.Validate(location, lastWrite))
-            {
-                return null;
-            }
-
-            uint version = stream.Read<uint>(Endianness.Little);
-            if (!SngFile.ValidateMatch(location, version))
-            {
-                return null;
-            }
-
-            var format = CHART_FILE_TYPES[stream.ReadByte()].Format;
-            var entry = new SngEntry(version, location, in lastWrite, format);
-            entry.Deserialize(ref stream, strings);
-            return entry;
+            var entry = ForceDeserialize(baseDirectory, ref stream, strings);
+            return entry.ValidateForScan() ? entry : null;
         }
 
         public static SngEntry ForceDeserialize(string baseDirectory, ref FixedArrayStream stream, CacheReadStrings strings)

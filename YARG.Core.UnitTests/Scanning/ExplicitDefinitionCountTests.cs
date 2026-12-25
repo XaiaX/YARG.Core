@@ -232,6 +232,50 @@ public sealed class ExplicitDefinitionCountTests
     }
 
     [Test]
+    public void LocalFullRefreshBenchmark()
+    {
+        string? library = Environment.GetEnvironmentVariable("YARG_REFRESH_LIBRARY");
+        if (string.IsNullOrEmpty(library)) Assert.Ignore("Set YARG_REFRESH_LIBRARY to compare cold and warm scans.");
+        var sources = new SongSourceConfiguration(new[] { library! },
+            Environment.GetEnvironmentVariable("YARG_REFRESH_UPDATES"),
+            Environment.GetEnvironmentVariable("YARG_REFRESH_UPGRADES"));
+        string[]? expected = null;
+        int scans = 0;
+        var opened = new System.Collections.Concurrent.ConcurrentBag<string>();
+        CacheHandler.ScanObservation = operation =>
+        {
+            if (operation.StartsWith("base:")) opened.Add(operation);
+            if (operation.StartsWith("scan-summary:") || operation.StartsWith("scan-fallback:"))
+                System.Threading.Interlocked.Increment(ref scans);
+        };
+        try
+        {
+            foreach (var scope in new[] { SongScanScope.All, SongScanScope.Songs, SongScanScope.All })
+            {
+                scans = 0;
+                opened.Clear();
+                var timer = Stopwatch.StartNew();
+                using var result = CacheHandler.RunScan(scope, sources, false, _cache, Path.Combine(_root, "bad.txt"), false);
+                timer.Stop();
+                Assert.That(result.Status, Is.EqualTo(SongScanStatus.Success), result.Message);
+                var actual = result.Cache!.Entries.Values.SelectMany(entries => entries)
+                    .Select(e => $"{e.Hash}|{e.Name}|{e.Artist}|{e.DrumSourcePresence.Elite}")
+                    .OrderBy(key => key, StringComparer.Ordinal).ToArray();
+                var packs = opened.Where(path => !Path.GetFileName(path).StartsWith("._", StringComparison.Ordinal)).ToArray();
+                TestContext.Progress.WriteLine($"{scope}: {timer.Elapsed.TotalSeconds:F3}s, {actual.Length} songs, {scans} CON chart scans, {packs.Length} base opens, {opened.Count - packs.Length} sidecars");
+                if (expected != null)
+                    foreach (var path in packs.Take(10)) TestContext.Progress.WriteLine(path);
+                string bad = Path.Combine(_root, "bad.txt");
+                if (File.Exists(bad)) TestContext.Progress.WriteLine(string.Join("\n", File.ReadLines(bad).Take(6)));
+                Assert.That(actual, Is.Not.Empty);
+                expected ??= actual;
+                Assert.That(actual, Is.EqualTo(expected));
+            }
+        }
+        finally { CacheHandler.ScanObservation = null; }
+    }
+
+    [Test]
     public void LocalStartupCacheBenchmark()
     {
         string? path = Environment.GetEnvironmentVariable("YARG_STARTUP_CACHE");

@@ -94,6 +94,8 @@ namespace YARG.Core.Song
         public override string ActualLocation => _location;
         public override DateTime GetLastWriteTime() { return _chartLastWrite; }
 
+        internal abstract bool ValidateForScan();
+
         protected abstract FixedArray<byte>? GetChartData(string filename);
 
         internal override void Serialize(MemoryStream stream, CacheWriteIndices indices)

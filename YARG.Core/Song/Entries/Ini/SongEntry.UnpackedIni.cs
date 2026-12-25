@@ -309,34 +309,18 @@ namespace YARG.Core.Song
             return result == ScanResult.Success ? entry : new ScanUnexpected(result);
         }
 
+        internal override bool ValidateForScan()
+        {
+            string chart = Path.Combine(_location, CHART_FILE_TYPES[(int) _chartFormat].Filename);
+            string ini = Path.Combine(_location, "song.ini");
+            return AbridgedFileInfo.Validate(chart, _chartLastWrite) &&
+                (_iniLastWrite.HasValue ? AbridgedFileInfo.Validate(ini, _iniLastWrite.Value) : !File.Exists(ini));
+        }
+
         public static UnpackedIniEntry? TryDeserialize(string baseDirectory, ref FixedArrayStream stream, CacheReadStrings strings)
         {
-            string directory = Path.Combine(baseDirectory, stream.ReadString());
-            ref readonly var chart = ref CHART_FILE_TYPES[stream.ReadByte()];
-            var chartLastWrite = DateTime.FromBinary(stream.Read<long>(Endianness.Little));
-            if (!AbridgedFileInfo.Validate(Path.Combine(directory, chart.Filename), chartLastWrite))
-            {
-                return null;
-            }
-
-            string iniFile = Path.Combine(directory, "song.ini");
-            DateTime? iniLastWrite = default;
-            if (stream.ReadBoolean())
-            {
-                iniLastWrite = DateTime.FromBinary(stream.Read<long>(Endianness.Little));
-                if (!AbridgedFileInfo.Validate(iniFile, iniLastWrite.Value))
-                {
-                    return null;
-                }
-            }
-            else if (File.Exists(iniFile))
-            {
-                return null;
-            }
-
-            var entry = new UnpackedIniEntry(directory, in chartLastWrite, in iniLastWrite, chart.Format);
-            entry.Deserialize(ref stream, strings);
-            return entry;
+            var entry = ForceDeserialize(baseDirectory, ref stream, strings);
+            return entry.ValidateForScan() ? entry : null;
         }
 
         public static UnpackedIniEntry ForceDeserialize(string baseDirectory, ref FixedArrayStream stream, CacheReadStrings strings)

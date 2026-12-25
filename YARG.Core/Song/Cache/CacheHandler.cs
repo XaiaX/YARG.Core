@@ -385,7 +385,6 @@ namespace YARG.Core.Song.Cache
             Parallel.ForEach(conEntryGroups, group =>
             {
                 if (group is CachedCONEntryGroup) return;
-                RecordDescriptor(group);
                 group.InitScan();
                 Parallel.ForEach(group, node =>
                 {
@@ -439,6 +438,7 @@ namespace YARG.Core.Song.Cache
                         }
                     }
                 });
+                RecordDescriptor(group);
                 group.Dispose();
             });
         }
@@ -745,6 +745,8 @@ namespace YARG.Core.Song.Cache
                     }
                 }
 
+                if (TryReuseIni(directory.FullName, group)) return;
+
                 if (!collectionCache.TryGetValue(directory.FullName, out var collection))
                 {
                     collection = new FileCollection(directory);
@@ -823,6 +825,7 @@ namespace YARG.Core.Song.Cache
                 // Ensures only fully downloaded unmarked files are processed
                 if (FindOrMarkFile(filename))
                 {
+                    if (TryReuseIni(filename, group) || DeferPackedGroup(info, tracker.Playlist)) return;
                     string ext = info.Extension;
                     if (ext == ".sng" || ext == ".yargsong")
                     {
@@ -1480,8 +1483,13 @@ namespace YARG.Core.Song.Cache
         private void QuickReadIniDirectory(FixedArrayStream stream, CacheReadStrings strings)
         {
             string directory = stream.ReadString();
-            void Retain(SongEntry entry)
+            void Retain(IniSubEntry entry)
             {
+                if (refresh != null)
+                {
+                    refresh.Ini[entry.ActualLocation] = entry;
+                    return;
+                }
                 AddEntry(entry);
                 if (explicitSources != null && GetBaseIniGroup(directory, out var group)) group.AddEntry(entry);
             }
@@ -1571,7 +1579,16 @@ namespace YARG.Core.Song.Cache
             var root = new AbridgedFileInfo(ref stream);
             List<CONFileListing>? listings = null;
             var type = (CONEntryGroup.CONEntryType) stream.Read<int>(Endianness.Little);
-            if (type == CONEntryGroup.CONEntryType.PackedCONEntry)
+            CachedCONEntryGroup? candidate = null;
+            if (refresh != null)
+            {
+                if (!refresh.Bases.TryGetValue(root.FullName, out var descriptor) || descriptor.Type != type ||
+                    descriptor.Identity.Modified != root.LastWriteTime) return;
+                listings = descriptor.Listings;
+                candidate = new CachedCONEntryGroup(root, descriptor.Playlist, type);
+                refresh.Groups[root.FullName] = candidate;
+            }
+            else if (type == CONEntryGroup.CONEntryType.PackedCONEntry)
             {
                 listings = explicitSources != null && appliedInventory != null
                     ? appliedInventory.Bases.Find(b => b.Root == root.FullName)?.Listings
@@ -1592,6 +1609,11 @@ namespace YARG.Core.Song.Cache
                         _ => throw new InvalidOperationException($"Invalid CON entry type {type} in cache!")
                     };
 
+                    if (candidate != null)
+                    {
+                        candidate.AddEntry(name, index, entry);
+                        return;
+                    }
                     if (cacheCONModifications.TryGetValue(name, out var mods))
                     {
                         var layers = mods.UpdateLayers.ToArray();
@@ -1725,6 +1747,7 @@ namespace YARG.Core.Song.Cache
             try
             {
                 using var stream = new FileStream(info.FullName, FileMode.Open, FileAccess.Read, FileShare.Read, 1);
+                ScanObservation?.Invoke("base:" + info.FullName);
                 var listings = CONFile.TryParseListings(info.FullName, stream);
                 if (listings != null)
                 {

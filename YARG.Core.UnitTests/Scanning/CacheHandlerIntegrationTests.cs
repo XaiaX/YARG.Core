@@ -35,6 +35,68 @@ public sealed class CacheHandlerIntegrationTests
         WriteMogg(Path.Combine(song, NODE + ".mogg"), RBCONEntry.UNENCRYPTED_MOGG);
     }
 
+    [TestCase(SongScanScope.Songs)]
+    [TestCase(SongScanScope.All)]
+    public void FullRefreshReusesUnchangedChartsAndDetectsEdits(SongScanScope scope)
+    {
+        string folder = Directory.CreateDirectory(Path.Combine(_library, "folder")).FullName;
+        string chart = Path.Combine(folder, "notes.mid");
+        string ini = Path.Combine(folder, "song.ini");
+        string packed = Path.Combine(_library, "other.sng");
+        string midi = Path.Combine(_library, "songs", NODE, NODE + ".mid");
+        WriteMidi(chart, "PART GUITAR", true);
+        File.WriteAllText(ini, "[song]\nname = Original\nsong_length = 1000\n");
+        File.WriteAllBytes(Path.Combine(folder, "song.opus"), Array.Empty<byte>());
+        YARG.Core.UnitTests.Song.SngScanFixture.Write(packed, "notes.mid", File.ReadAllBytes(chart));
+        string update = Path.Combine(AddUpdate("selected", "Selected", "PART GUITAR", true), RBCONEntry.SONGUPDATES_DTA);
+
+        SongEntry[] Refresh()
+        {
+            using var result = Explicit(scope, update);
+            Assert.That(result.Status, Is.EqualTo(SongScanStatus.Success), result.Message);
+            return result.Cache!.Entries.Values.SelectMany(v => v).ToArray();
+        }
+
+        Assert.That(Refresh(), Has.Length.EqualTo(3));
+        using (File.Open(chart, FileMode.Open, FileAccess.Read, FileShare.None))
+        using (File.Open(midi, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            var warm = Refresh();
+            Assert.That(warm, Has.Length.EqualTo(3));
+            Assert.That(warm.OfType<RBCONEntry>().Single().Name.ToString(), Is.EqualTo("Selected"));
+        }
+
+        using (File.Open(packed, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            Assert.That(Refresh(), Has.Length.EqualTo(2));
+        }
+        Assert.That(Refresh(), Has.Length.EqualTo(3));
+        var timestamp = File.GetLastWriteTimeUtc(packed);
+        using (var file = File.OpenWrite(packed)) file.WriteByte(0);
+        File.SetLastWriteTimeUtc(packed, timestamp);
+        Assert.That(Refresh(), Has.Length.EqualTo(2));
+        File.Delete(packed);
+        File.WriteAllText(ini, "[song]\nname = Edited\nsong_length = 1000\n");
+        File.SetLastWriteTimeUtc(ini, DateTime.UtcNow.AddMinutes(1));
+        File.WriteAllText(update, Dta("Revised"));
+        Assert.That(Refresh().Select(e => e.Name.ToString()), Is.EquivalentTo(new[] { "Edited", "Revised" }));
+        File.Delete(midi);
+        Assert.That(Refresh().Single().Name.ToString(), Is.EqualTo("Edited"));
+    }
+
+    [Test]
+    public void FullRefreshDropsSongWithRemovedBaseAudioAndRetriesWhenRepaired()
+    {
+        SuccessfulEntry(Explicit(SongScanScope.All));
+        string audio = Path.Combine(_library, "songs", NODE, NODE + ".mogg");
+        File.Delete(audio);
+        using var missing = Explicit(SongScanScope.Songs);
+        Assert.That(missing.Status, Is.EqualTo(SongScanStatus.Success));
+        Assert.That(missing.Cache!.Entries, Is.Empty);
+        WriteMogg(audio, RBCONEntry.UNENCRYPTED_MOGG);
+        Assert.That(SuccessfulEntry(Explicit(SongScanScope.All)).Name.ToString(), Is.EqualTo("Base"));
+    }
+
     [TearDown]
     public void TearDown()
     {
@@ -526,6 +588,9 @@ public sealed class CacheHandlerIntegrationTests
         CacheHandler.ScanObservation = observed.Add;
         try
         {
+            Assert.That(SuccessfulEntry(Explicit(SongScanScope.All)).Hash, Is.EqualTo(original.Hash));
+            Assert.That(observed.Any(x => x.StartsWith("legacy-hash:")), Is.False);
+            File.SetLastWriteTimeUtc(Path.Combine(_library, "songs", NODE, NODE + ".mid"), DateTime.UtcNow.AddMinutes(1));
             Assert.That(SuccessfulEntry(Explicit(SongScanScope.All)).Hash, Is.EqualTo(original.Hash));
             Assert.That(observed.Count(x => x.StartsWith("legacy-hash:")), Is.EqualTo(1));
         }

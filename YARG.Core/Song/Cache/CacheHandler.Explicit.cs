@@ -4,6 +4,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Security.Cryptography;
 using Newtonsoft.Json;
 using YARG.Core.IO;
@@ -21,6 +22,7 @@ namespace YARG.Core.Song.Cache
         private HashSet<string>? rebuildNodes;
         private ScanAssetCapture? scanAssets;
         private Inventory? appliedInventory;
+        private RefreshCandidates? refresh;
         private LegacySongHashCache legacySongHashes = new();
         private readonly Dictionary<string, SupplementPackage> scanPackages = new(SongSourceConfiguration.PathComparer);
         private readonly HashSet<string> excludedSupplementRoots = new(SongSourceConfiguration.PathComparer);
@@ -39,7 +41,10 @@ namespace YARG.Core.Song.Cache
                 return new Dependency { Path = info.FullName, Length = info.Exists ? info.Length : -1,
                     Modified = info.Exists ? AbridgedFileInfo.NormalizedLastWrite(info) : default };
             }
-            public bool Valid() { var now = Capture(Path); return Length == now.Length && Modified == now.Modified; }
+            public bool Matches(FileInfo info) => info.Exists
+                ? Length == info.Length && Modified == AbridgedFileInfo.NormalizedLastWrite(info)
+                : Length < 0;
+            public bool Valid() => Matches(new FileInfo(Path));
         }
         private sealed class SourceSnapshot
         {
@@ -97,14 +102,140 @@ namespace YARG.Core.Song.Cache
             internal ScanResult? ReadLooseMogg(string path) =>
                 ReadMogg(path, () => FileMetadata(path).Exists ? File.OpenRead(path) : null);
         }
+
+        private sealed class RefreshCandidates
+        {
+            public readonly ConcurrentDictionary<string, IniSubEntry> Ini = new(SongSourceConfiguration.PathComparer);
+            public readonly ConcurrentDictionary<string, CachedCONEntryGroup> Groups = new(SongSourceConfiguration.PathComparer);
+            public readonly ConcurrentBag<BaseDescriptor> Packed = new();
+            public readonly Dictionary<string, BaseDescriptor> Bases;
+
+            public RefreshCandidates(Inventory prior)
+            {
+                Bases = prior.Bases.ToDictionary(b => b.Root, SongSourceConfiguration.PathComparer);
+            }
+        }
+
+        private unsafe void ReadRefreshCandidates(FixedArray<byte> data, Inventory prior)
+        {
+            refresh = new RefreshCandidates(prior);
+            var stream = data.ToValueStream();
+            var strings = new CacheReadStrings(&stream);
+            // Source groups are reconstructed from the current selections after discovery.
+            for (int i = 0; i < 3; i++)
+                foreach (var ignored in new CacheLoopable(&stream)) { }
+            Parallel.ForEach(new CacheLoopable(&stream), node => QuickReadIniDirectory(node.Slice, strings));
+            Parallel.ForEach(new CacheLoopable(&stream), node => QuickReadCONGroup(node.Slice, strings));
+        }
+
+        private bool TryReuseIni(string path, IniEntryGroup group)
+        {
+            if (refresh == null || !refresh.Ini.TryGetValue(path, out var entry) || !entry.ValidateForScan()) return false;
+            group.AddEntry(entry);
+            AddEntry(entry);
+            return true;
+        }
+
+        private bool DeferPackedGroup(FileInfo file, string playlist)
+        {
+            if (refresh == null || !refresh.Bases.TryGetValue(file.FullName, out var descriptor) ||
+                descriptor.Type != CONEntryGroup.CONEntryType.PackedCONEntry || descriptor.Listings == null ||
+                descriptor.Playlist != playlist || !descriptor.Identity.Matches(file) ||
+                !refresh.Groups.ContainsKey(file.FullName)) return false;
+            refresh.Packed.Add(descriptor);
+            return true;
+        }
+
+        private void InvalidateSource(SourceSnapshot previous, SourceSnapshot current, HashSet<string> invalid)
+        {
+            if (previous.Path != current.Path || previous.PackageManifest != current.PackageManifest ||
+                !previous.Data.SequenceEqual(current.Data))
+            {
+                invalid.UnionWith(previous.Nodes);
+                invalid.UnionWith(current.Nodes);
+                return;
+            }
+
+            var changed = new HashSet<string>(SongSourceConfiguration.PathComparer);
+            foreach (var asset in previous.Dependencies)
+            {
+                if (!asset.Matches(scanAssets!.FileMetadata(asset.Path))) changed.Add(asset.Path);
+            }
+            foreach (var midi in current.MidiHashes)
+            {
+                if (!previous.MidiHashes.TryGetValue(midi.Key, out var hash) || hash != midi.Value)
+                    changed.Add(midi.Key);
+            }
+            foreach (var path in previous.MidiHashes.Keys)
+                if (!current.MidiHashes.ContainsKey(path)) changed.Add(path);
+            if (changed.Count == 0) return;
+
+            string root = Path.GetDirectoryName(current.Path)!;
+            foreach (var node in current.Nodes)
+            {
+                if (changed.Contains(Path.Combine(root, node + RBProUpgrade.UPGRADES_MIDI_EXT)) ||
+                    changed.Contains(Path.Combine(root, node, node + "_update.mid")) ||
+                    (previous.NodeAssets.TryGetValue(node, out var assets) && assets.Any(changed.Contains)))
+                    invalid.Add(node);
+            }
+        }
+
+        private void RestoreGroups(Inventory prior, Inventory next)
+        {
+            var candidates = refresh!;
+            var invalid = new HashSet<string>();
+            InvalidateSource(prior.Updates, next.Updates, invalid);
+            InvalidateSource(prior.Upgrades, next.Upgrades, invalid);
+            Parallel.ForEach(candidates.Packed, descriptor =>
+            {
+                var cached = candidates.Groups[descriptor.Root];
+                if (descriptor.EntryCount != cached.EffectiveEntries.Count() || descriptor.Nodes.Any(invalid.Contains))
+                {
+                    var group = CreateCONGroup(scanAssets!.FileMetadata(descriptor.Root), descriptor.Playlist).Entries;
+                    if (group == null) throw new IOException("Cannot reopen changed song group " + descriptor.Root);
+                    cached.CopyEntriesTo(group, invalid);
+                    return;
+                }
+                foreach (var entry in cached.EffectiveEntries)
+                {
+                    var mods = GetCONMod(entry.NodeName);
+                    entry.UpdateInfo(mods.UpdateDirectoryAndDtaLastWrite, mods.UpdateMidiLastWrite, mods.Upgrade, mods.UpdateLayers.ToArray());
+                    AddEntry(entry);
+                }
+                lock (conEntryGroups) conEntryGroups.Add(cached);
+                lock (baseDescriptors) baseDescriptors.Add(descriptor);
+            });
+
+            foreach (var group in conEntryGroups)
+            {
+                if (group.Type == CONEntryGroup.CONEntryType.PackedCONEntry ||
+                    !candidates.Groups.TryGetValue(group.Root.FullName, out var cached)) continue;
+                var descriptor = candidates.Bases[group.Root.FullName];
+                if (descriptor.Type != group.Type || descriptor.Playlist != group.DefaultPlaylist ||
+                    !descriptor.Identity.Matches(scanAssets!.FileMetadata(descriptor.Identity.Path))) continue;
+                var stale = new HashSet<string>();
+                foreach (var entry in cached.EffectiveEntries)
+                {
+                    if (!descriptor.EffectiveFiles.TryGetValue(entry.AssetSubName, out var files) ||
+                        files.Any(d => !d.Matches(scanAssets!.FileMetadata(d.Path))))
+                        stale.Add(entry.NodeName);
+                }
+                foreach (string name in stale) cached.RemoveEntries(name);
+                cached.CopyEntriesTo(group, invalid);
+            }
+            refresh = null;
+        }
+
         private sealed class BaseDescriptor
         {
             public string Root = string.Empty;
+            public int EntryCount;
             public string Playlist = string.Empty;
             public CONEntryGroup.CONEntryType Type;
             public Dependency Identity = new();
             public List<string> Nodes = new();
             public Dictionary<string, List<Dependency>> Midi = new();
+            public Dictionary<string, Dependency[]> EffectiveFiles = new();
             public List<CONFileListing>? Listings;
         }
         private sealed class Inventory
@@ -142,8 +273,9 @@ namespace YARG.Core.Song.Cache
             string identity = group.Type == CONEntryGroup.CONEntryType.PackedCONEntry ? group.Root.FullName : Path.Combine(group.Root.FullName, CONEntryGroup.SONGS_DTA);
             var descriptor = new BaseDescriptor { Root = group.Root.FullName,
                 Type = group.Type, Playlist = group.DefaultPlaylist, Identity = Dependency.Capture(scanAssets!.FileMetadata(identity)),
-                Nodes = group.Select(n => n.Key).ToList(), Listings = (group as PackedCONEntryGroup)?.Listings };
+                EntryCount = group.Sum(n => n.Value.Count), Nodes = group.Select(n => n.Key).ToList(), Listings = (group as PackedCONEntryGroup)?.Listings };
             if (group.Type != CONEntryGroup.CONEntryType.PackedCONEntry)
+            {
                 foreach (var node in group)
                 {
                     var dependencies = new List<Dependency>();
@@ -157,6 +289,18 @@ namespace YARG.Core.Song.Cache
                     }
                     descriptor.Midi[node.Key] = dependencies;
                 }
+                string extension = group.Type == CONEntryGroup.CONEntryType.UnpackedPKGEntry ? ".mid.edat" : ".mid";
+                foreach (var entry in group.EffectiveEntries)
+                {
+                    string name = entry.AssetSubName;
+                    string prefix = Path.Combine(descriptor.Root, name, name);
+                    descriptor.EffectiveFiles[name] = new[]
+                    {
+                        Dependency.Capture(scanAssets!.FileMetadata(prefix + extension)),
+                        Dependency.Capture(scanAssets!.FileMetadata(prefix + ".mogg"))
+                    };
+                }
+            }
             lock (baseDescriptors) baseDescriptors.Add(descriptor);
         }
 
@@ -327,11 +471,18 @@ namespace YARG.Core.Song.Cache
                 if (!partial)
                 {
                     _progress.Stage = ScanStage.LoadingSongs;
+                    if (prior != null)
+                    {
+                        using var data = LoadCacheToMemory(previousPayload!, fullDirectoryPlaylists, false);
+                        if (data != null) handler.ReadRefreshCandidates(data, prior);
+                    }
                     handler.DiscoverEntries(fullDirectoryPlaylists);
                 }
                 var installedNodes = new HashSet<string>(partial
                     ? prior!.Bases.SelectMany(b => b.Nodes)
                     : handler.conEntryGroups.SelectMany(group => group.Select(node => node.Key)));
+                if (handler.refresh != null)
+                    installedNodes.UnionWith(handler.refresh.Packed.SelectMany(b => b.Nodes));
                 next.Updates = handler.LoadExplicitSource(applied.UpdatesDtaPath, true, installedNodes,
                     partial && scope == SongScanScope.Upgrades ? prior!.Updates : null);
                 next.Upgrades = handler.LoadExplicitSource(applied.UpgradesDtaPath, false, installedNodes,
@@ -355,20 +506,16 @@ namespace YARG.Core.Song.Cache
                             if (cached != null) handler.conEntryGroups.Add(cached);
                             continue;
                         }
-                        bool Changed(Dependency dependency)
-                        {
-                            var captured = Dependency.Capture(handler.scanAssets!.FileMetadata(dependency.Path));
-                            return captured.Length != dependency.Length || captured.Modified != dependency.Modified;
-                        }
+                        bool Changed(Dependency dependency) => !dependency.Matches(handler.scanAssets!.FileMetadata(dependency.Path));
                         if (Changed(descriptor.Identity) || descriptor.Midi.Where(p => handler.rebuildNodes.Contains(p.Key))
                             .SelectMany(p => p.Value).Any(Changed))
                             throw new FullScanRequiredException("An affected base package changed or disappeared. Run Scan All.");
-                        ScanObservation?.Invoke("base:" + descriptor.Root);
                         CONEntryGroup? group;
                         if (descriptor.Type == CONEntryGroup.CONEntryType.PackedCONEntry)
                             group = handler.CreateCONGroup(handler.scanAssets!.FileMetadata(descriptor.Root), descriptor.Playlist).Entries;
                         else
                         {
+                            ScanObservation?.Invoke("base:" + descriptor.Root);
                             bool ok = descriptor.Type == CONEntryGroup.CONEntryType.UnpackedPKGEntry
                                 ? UnpackedPKGEntryGroup.Create(descriptor.Root, handler.scanAssets!.FileMetadata(descriptor.Identity.Path), descriptor.Playlist, out group!)
                                 : UnpackedCONEntryGroup.Create(descriptor.Root, handler.scanAssets!.FileMetadata(descriptor.Identity.Path), descriptor.Playlist, out group!);
@@ -390,6 +537,7 @@ namespace YARG.Core.Song.Cache
                 {
                     ClearSourceValidation();
                     _progress.Stage = ScanStage.LoadingSongs;
+                    if (handler.refresh != null) handler.RestoreGroups(prior!, next);
                     handler.BuildCONEntries();
                     next.Bases = handler.baseDescriptors;
                     affected = next.Bases.Sum(b => b.Nodes.Count);
