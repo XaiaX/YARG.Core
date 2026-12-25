@@ -178,6 +178,11 @@ namespace YARG.Core
 
     public static class ChartEnumExtensions
     {
+        internal static StarPowerActivationType ToSupportedActivationType(this StarPowerActivationType type)
+        {
+            return type == StarPowerActivationType.AllNotes ? type : StarPowerActivationType.RightmostNote;
+        }
+
         /// <summary>
         /// Maps a 6-fret instrument to its 5-fret equivalent for chart fallback.
         /// When a 6-fret chart is not available, the corresponding 5-fret chart

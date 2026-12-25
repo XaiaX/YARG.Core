@@ -14,6 +14,26 @@ namespace YARG.Core.UnitTests.Chart
 {
     public class DrumPlaybackPreparerTests
     {
+        [TestCase(StarPowerActivationType.Freestyle)]
+        [TestCase(StarPowerActivationType.RightmostLane)]
+        [TestCase((StarPowerActivationType) 255)]
+        public void UnsupportedClassicActivationSelectsOnlyRightmostNote(StarPowerActivationType mode)
+        {
+            var track = new InstrumentDifficulty<DrumNote>(Instrument.ProDrums, Difficulty.Expert);
+            var kick = new DrumNote(FourLaneDrumPad.Kick, DrumNoteType.Neutral, DrumNoteFlags.None,
+                NoteFlags.None, 1, 960);
+            var snare = new DrumNote(FourLaneDrumPad.RedDrum, DrumNoteType.Neutral, DrumNoteFlags.None,
+                NoteFlags.None, 1, 960);
+            kick.AddChildNote(snare);
+            track.Notes.Add(kick);
+            track.Phrases.Add(new Phrase(PhraseType.DrumFill, 0, 1, 0, 960));
+
+            track.SetDrumActivationFlags(mode);
+
+            Assert.That(kick.IsStarPowerActivator, Is.False);
+            Assert.That(snare.IsStarPowerActivator, Is.True);
+        }
+
         private static SongChart Source(DrumSourceFormat format, bool extraOnly = false, Difficulty tier = Difficulty.Easy)
         {
             var song = new MoonSong(192);

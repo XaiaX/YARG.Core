@@ -211,7 +211,12 @@ namespace YARG.Core.Game
 
         public OpenLaneDisplayType OpenLaneDisplayType;
 
-        public StarPowerActivationType StarPowerActivationType;
+        private StarPowerActivationType _starPowerActivationType;
+        public StarPowerActivationType StarPowerActivationType
+        {
+            get => _starPowerActivationType;
+            set => _starPowerActivationType = value.ToSupportedActivationType();
+        }
 
         public int? AutoConnectOrder;
 

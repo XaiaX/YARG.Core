@@ -54,6 +54,9 @@ public sealed class ElitePlaybackActivationTests
             Is.False, "Activation selection belongs to the player's setting and the fill end, not its final interior note.");
     }
 
+    [TestCase(StarPowerActivationType.Freestyle)]
+    [TestCase(StarPowerActivationType.RightmostLane)]
+    [TestCase((StarPowerActivationType) 255)]
     [TestCase(StarPowerActivationType.RightmostNote)]
     [TestCase(StarPowerActivationType.AllNotes)]
     public void EarningStarPowerInsideFillWaitsForItsBoundaryAfterEngineReset(StarPowerActivationType activation)

@@ -13,6 +13,33 @@ namespace YARG.Core.UnitTests.Game;
 [TestFixture]
 public sealed class YargProfileSerializationTests
 {
+    [TestCase("{}")]
+    [TestCase("{\"StarPowerActivationType\":0}")]
+    [TestCase("{\"StarPowerActivationType\":1}")]
+    [TestCase("{\"StarPowerActivationType\":255}")]
+    public void MissingOrUnsupportedActivationUsesRightmostNote(string json)
+    {
+        var profile = JsonConvert.DeserializeObject<YargProfile>(json)!;
+        Assert.That(profile.StarPowerActivationType, Is.EqualTo(StarPowerActivationType.RightmostNote));
+    }
+
+    [TestCase(StarPowerActivationType.Freestyle, StarPowerActivationType.RightmostNote)]
+    [TestCase(StarPowerActivationType.RightmostLane, StarPowerActivationType.RightmostNote)]
+    [TestCase((StarPowerActivationType) 255, StarPowerActivationType.RightmostNote)]
+    [TestCase(StarPowerActivationType.RightmostNote, StarPowerActivationType.RightmostNote)]
+    [TestCase(StarPowerActivationType.AllNotes, StarPowerActivationType.AllNotes)]
+    public void ReplayAndProfileUseSupportedActivation(StarPowerActivationType stored, StarPowerActivationType expected)
+    {
+        var bytes = BuildVersion10Stream("Drums", Instrument.ProDrums, 0, stored);
+        using var buffer = FixedArray<byte>.Alloc(bytes.Length);
+        bytes.CopyTo(buffer.Span);
+        var stream = new FixedArrayStream(buffer);
+        var profile = new YargProfile(ref stream);
+        Assert.That(profile.StarPowerActivationType, Is.EqualTo(expected));
+        var restored = JsonConvert.DeserializeObject<YargProfile>(JsonConvert.SerializeObject(profile))!;
+        Assert.That(restored.StarPowerActivationType, Is.EqualTo(expected));
+    }
+
     // Round-trip a current-version profile through binary serialization.
     [Test]
     public void CurrentVersionProfile_RoundTrip_PreservesAllFields()
@@ -455,7 +482,8 @@ public sealed class YargProfileSerializationTests
         };
     }
 
-    private static byte[] BuildVersion10Stream(string name, Instrument instrument, byte harmonyIndex)
+    private static byte[] BuildVersion10Stream(string name, Instrument instrument, byte harmonyIndex,
+        StarPowerActivationType activation = StarPowerActivationType.RightmostNote)
     {
         using var ms = new MemoryStream();
         using var writer = new BinaryWriter(ms);
@@ -494,7 +522,7 @@ public sealed class YargProfileSerializationTests
         writer.Write((byte)0);
 
         // StarPowerActivationType, GameMode, OpenLaneDisplayType
-        writer.Write((byte)StarPowerActivationType.RightmostNote);
+        writer.Write((byte) activation);
         writer.Write((byte)instrument.ToNativeGameMode());
         writer.Write((byte)OpenLaneDisplayType.Never);
 

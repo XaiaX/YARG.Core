@@ -881,6 +881,7 @@ namespace YARG.Core.Chart
 
         public static void SetDrumActivationFlags(this InstrumentDifficulty<DrumNote> difficulty, StarPowerActivationType activationType)
         {
+            activationType = activationType.ToSupportedActivationType();
             var notes = difficulty.Notes;
 
             // Use checkpointing to only iterate through the notes once
@@ -940,6 +941,7 @@ namespace YARG.Core.Chart
         public static void SetDrumActivationFlags(this InstrumentDifficulty<EliteDrumNote> difficulty,
             StarPowerActivationType activationType)
         {
+            activationType = activationType.ToSupportedActivationType();
             var notes = difficulty.Notes;
             // Re-selection must also clear the reset baseline: changing settings or
             // rebuilding playback must not resurrect the previous activation targets.
