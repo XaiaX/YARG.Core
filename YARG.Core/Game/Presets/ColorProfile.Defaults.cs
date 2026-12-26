@@ -163,7 +163,25 @@ namespace YARG.Core.Game
 
         private static ColorProfile CreateQuincenaColors()
         {
-            var profile = CreateFiestaColors("Fourteen Night Fiesta", Color.FromArgb(0x53, 0x53, 0x53), "Quincena Fiesta");
+            var profile = new ColorProfile("Fourteen Night Fiesta", true) { Name = "Quincena Fiesta" };
+            var kit = profile.EliteDrums;
+            kit.HatIndifferentNote = DefaultYellow;
+            kit.HatOpenNote = kit.HatClosedNote = Color.FromArgb(0xFF, 0xC0, 0x00);
+            kit.LeftCrashNote = kit.LeftCrashInputEffect = Color.FromArgb(0x80, 0x00, 0xFF);
+            kit.RightCrashNote = Color.FromArgb(0x00, 0xD0, 0x00);
+            kit.Tom1Note = kit.Tom1InputEffect = DefaultYellow;
+            kit.Tom2Note = kit.Tom2InputEffect = DefaultBlue;
+            kit.Tom3Note = Color.FromArgb(0x00, 0xB0, 0x00);
+            kit.KickNote = kit.KickFret = Color.FromArgb(0xA0, 0x60, 0x00);
+            kit.DoubleKickNote = kit.DoubleKickFret = Color.FromArgb(0x70, 0x40, 0x00);
+            kit.KickInputEffect = kit.DoubleKickInputEffect = Color.FromArgb(0xFF, 0x80, 0x00);
+            kit.StompNote = Color.FromArgb(0x80, 0xFF, 0xC0);
+            kit.SplashNote = Color.FromArgb(0xFF, 0x80, 0xC0);
+            kit.Metal = Color.FromArgb(0xB0, 0xB0, 0xB0);
+            kit.NormalKickGlow = 0.15f;
+            kit.SecondKickGlow = 0.1f;
+            kit.AccentGlowPercent = 115f;
+
             var starPower = Color.FromArgb(0xD0, 0xF0, 0xFF);
             var peach = Color.FromArgb(0xFF, 0x85, 0x51);
 
@@ -266,7 +284,7 @@ namespace YARG.Core.Game
 
         private static ColorProfile CreateEliteColors()
         {
-            var profile = CreateFiestaColors("Elite", Color.FromArgb(0x53, 0x53, 0x53));
+            var profile = CreateChartingColors("Elite", Color.FromArgb(0x53, 0x53, 0x53));
             var drums = profile.EliteDrums;
             drums.Metal = DefaultMetal;
             drums.HatIndifferentNote = Color.FromArgb(0xF8, 0xC8, 0x00);
@@ -293,7 +311,7 @@ namespace YARG.Core.Game
             return profile;
         }
 
-        private static ColorProfile CreateFiestaColors(string name, Color metal, string? displayName = null)
+        private static ColorProfile CreateChartingColors(string name, Color metal)
         {
             // REAPER pitch-class swatches: unselected strip, bottom row of the charting team's
             // colormap_elitedrums_new.png, also bundled by YACHT. Dynamics share the pad color.
@@ -311,7 +329,6 @@ namespace YARG.Core.Game
 
             return new ColorProfile(name, true)
             {
-                Name = displayName ?? name,
                 FourLaneDrums = new FourLaneDrumsColors { Metal = metal },
                 FiveLaneDrums = new FiveLaneDrumsColors { Metal = metal },
                 EliteDrums = new EliteDrumsColors

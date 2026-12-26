@@ -50,7 +50,7 @@ public class EliteDrumsColorProfileTests
     }
 
     [Test]
-    public void FiestaKeepsTheChartingPaletteAcrossLayoutsAndCopies()
+    public void FiestaKeepsTheCustomElitePaletteAcrossLayoutsAndCopies()
     {
         var fiesta = ColorProfile.Fiesta;
         Assert.That(fiesta.Name, Is.EqualTo("Quincena Fiesta"));
@@ -61,9 +61,16 @@ public class EliteDrumsColorProfileTests
         Assert.That(ColorProfile.Defaults, Does.Contain(fiesta));
         Assert.That(ColorProfile.ForEliteLayout(fiesta, EliteDrumsLayoutPreset.Compact), Is.SameAs(fiesta));
         Assert.That(new[] { kit.Tom1Note, kit.Tom2Note, kit.Tom3Note, kit.KickNote, kit.DoubleKickNote },
-            Is.EqualTo(new[] { Color.FromArgb(38, 108, 255), Color.FromArgb(0, 0, 255),
-                Color.FromArgb(8, 22, 140), Color.FromArgb(114, 86, 0), Color.FromArgb(91, 91, 91) }));
-        Assert.That(kit.GetMetalColor(false), Is.EqualTo(Color.FromArgb(83, 83, 83)));
+            Is.EqualTo(new[] { ColorProfile.DefaultYellow, ColorProfile.DefaultBlue,
+                Color.FromArgb(0, 176, 0), Color.FromArgb(160, 96, 0), Color.FromArgb(112, 64, 0) }));
+        Assert.That(kit.StompNote, Is.EqualTo(Color.FromArgb(128, 255, 192)));
+        Assert.That(kit.SplashNote, Is.EqualTo(Color.FromArgb(255, 128, 192)));
+        Assert.That(kit.LeftCrashInputEffect, Is.EqualTo(Color.FromArgb(128, 0, 255)));
+        Assert.That(kit.LeftCrashInputFret, Is.EqualTo(ColorProfile.DefaultBlue));
+        Assert.That(kit.NormalKickGlow, Is.EqualTo(0.15f));
+        Assert.That(kit.SecondKickGlow, Is.EqualTo(0.1f));
+        Assert.That(kit.AccentGlowPercent, Is.EqualTo(115f));
+        Assert.That(kit.GetMetalColor(false), Is.EqualTo(Color.FromArgb(176, 176, 176)));
         Assert.That(kit.GetMetalColor(true), Is.EqualTo(ColorProfile.DefaultMetalStarPower));
         var copy = (ColorProfile)fiesta.CopyWithNewName("My Fiesta");
         AssertColors(copy.EliteDrums, kit);
