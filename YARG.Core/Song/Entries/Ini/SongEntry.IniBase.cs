@@ -134,7 +134,9 @@ namespace YARG.Core.Song
             using var stream = data.ToReferenceStream();
             if (_chartFormat == ChartFormat.Mid || _chartFormat == ChartFormat.Midi)
             {
-                return SongChart.FromMidi(in parseSettings, MidFileLoader.LoadMidiFile(stream));
+                var midi = MidFileLoader.LoadMidiFile(stream);
+                if (this is UnpackedIniEntry folder && !folder.AttachElite(midi, data)) return null;
+                return SongChart.FromMidi(in parseSettings, midi);
             }
 
             using var reader = new StreamReader(stream);
@@ -225,7 +227,7 @@ namespace YARG.Core.Song
             }
 
             SongMetadata.FillFromIni(ref entry._metadata, modifiers);
-            SetIntensities(modifiers, ref entry._parts);
+            SetIntensities(modifiers, ref entry._parts, out entry.HasEliteTierOverride);
 
             (entry._parsedYear, entry._yearAsNumber) = ParseYear(entry._metadata.Year);
             entry._hash = HashWrapper.Hash(file.ReadOnlySpan);
@@ -647,7 +649,9 @@ namespace YARG.Core.Song
             return ScanResult.Success;
         }
 
-        private static void SetIntensities(IniModifierCollection modifiers, ref AvailableParts parts)
+        protected bool HasEliteTierOverride;
+
+        private static void SetIntensities(IniModifierCollection modifiers, ref AvailableParts parts, out bool hasEliteTierOverride)
         {
             if (modifiers.Extract("diff_band", out int intensity))
             {
@@ -721,7 +725,8 @@ namespace YARG.Core.Song
                 }
             }
 
-            if (modifiers.Extract("diff_elite_drums", out intensity) && intensity != -1)
+            hasEliteTierOverride = modifiers.Extract("diff_elite_drums", out intensity) && intensity != -1;
+            if (hasEliteTierOverride)
             {
                 parts.EliteDrums.Intensity = (sbyte) intensity;
 

@@ -896,7 +896,7 @@ namespace YARG.Core.Song.Cache
                     var entry = UnpackedIniEntry.ProcessNewEntry(collection.Directory, chart, IniSubEntry.CHART_FILE_TYPES[i].Format, hasIni ? ini : null, defaultPlaylist);
                     if (entry)
                     {
-                        AddEntry(entry.Value);
+                        if (explicitSources == null) AddEntry(entry.Value);
                         group.AddEntry(entry.Value);
                     }
                     else

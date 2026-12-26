@@ -16,10 +16,23 @@ namespace YARG.Core.Song.Supplements
         public long Length { get; }
         private readonly Lazy<MidiScanSummary?> _summary;
         public MidiScanSummary? Summary => _summary.Value;
+        internal EliteDrumMatch? EliteDrumMatchV1 { get; }
         internal string Blob { get; }
         internal SupplementAsset(AssetRecord record)
         {
             Path = record.Path; Sha256 = record.Sha256; Length = record.Length;
+            EliteDrumMatchV1 = record.EliteDrumMatchV1;
+            if (EliteDrumMatchV1 != null)
+            {
+                foreach (var group in EliteDrumMatchV1.Groups())
+                {
+                    if (group == null) throw new InvalidDataException("Missing Elite drum reference.");
+                    SupplementPaths.ValidateDigest(group.Timing);
+                    if (group.Drums == null || group.Drums.Length == 0)
+                        throw new InvalidDataException("Missing regular drum fingerprints.");
+                    foreach (string hash in group.Drums) SupplementPaths.ValidateDigest(hash);
+                }
+            }
             Blob = "blobs/sha256/" + Sha256;
             string? encoded = record.Summary;
             _summary = new Lazy<MidiScanSummary?>(() =>
@@ -49,6 +62,26 @@ namespace YARG.Core.Song.Supplements
         public string Sha256 { get; set; } = "";
         public long Length { get; set; }
         public string? Summary { get; set; }
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public EliteDrumMatch? EliteDrumMatchV1 { get; set; }
+    }
+
+    internal sealed class EliteDrumMatch : EliteDrumGroup
+    {
+        public EliteDrumGroup[]? Alternates { get; set; }
+
+        public IEnumerable<EliteDrumGroup> Groups()
+        {
+            yield return this;
+            if (Alternates == null) yield break;
+            foreach (var alternate in Alternates) yield return alternate;
+        }
+    }
+
+    internal class EliteDrumGroup
+    {
+        public string Timing { get; set; } = "";
+        public string[] Drums { get; set; } = Array.Empty<string>();
     }
 
     internal static class SupplementPaths

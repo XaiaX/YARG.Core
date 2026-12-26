@@ -2,6 +2,10 @@
 using System.Collections.Generic;
 using System.IO;
 using YARG.Core.Song.Cache;
+using YARG.Core.Song.Supplements;
+using MoonscraperChartEditor.Song.IO;
+using Melanchall.DryWetMidi.Core;
+using System.Text;
 using YARG.Core.IO;
 using YARG.Core.IO.Ini;
 using YARG.Core.Audio;
@@ -16,6 +20,20 @@ namespace YARG.Core.Song
     {
         private readonly DateTime? _iniLastWrite;
 
+        private FolderDrumFingerprint? _fingerprint;
+        private bool _fingerprinted;
+        private HashWrapper _baseHash;
+        private sbyte _baseEliteTier;
+        private string _baseEliteCharter = "";
+        private bool _needsEliteMetadata;
+        private string _upgradePath = "";
+        private string _manifest = "";
+        internal string EliteNode { get; private set; } = "";
+        internal bool NeedsFingerprint => _needsEliteMetadata || !_fingerprinted && _chartFormat is ChartFormat.Mid or ChartFormat.Midi &&
+            _parts.NativeEliteDrums == DifficultyMask.None &&
+            (_parts.NativeFourLaneDrums != DifficultyMask.None || _parts.NativeFiveLaneDrums != DifficultyMask.None);
+        internal bool HasFingerprint => _fingerprint != null;
+
         public override EntryType SubType => EntryType.Ini;
 
         internal override void Serialize(MemoryStream stream, CacheWriteIndices node)
@@ -28,6 +46,26 @@ namespace YARG.Core.Song
                 stream.Write(_iniLastWrite.Value.ToBinary(), Endianness.Little);
             }
             base.Serialize(stream, node);
+            if (!_fingerprinted) return;
+            stream.WriteByte(FolderDrumFingerprint.VERSION);
+            stream.Write(_fingerprint != null);
+            if (_fingerprint == null) return;
+            stream.Write(_fingerprint.Key);
+            stream.Write(_fingerprint.Timing);
+            stream.Write(_fingerprint.Drums);
+            stream.Write(_fingerprint.Resolution, Endianness.Little);
+            stream.Write(EliteNode);
+            if (EliteNode.Length != 0)
+            {
+                _baseHash.Serialize(stream);
+                stream.Write(_upgradePath);
+                stream.Write(_manifest);
+            }
+            if (_needsEliteMetadata) return;
+            stream.Write(HasEliteTierOverride);
+            if (EliteNode.Length == 0) return;
+            stream.WriteByte(unchecked((byte)_baseEliteTier));
+            stream.Write(_baseEliteCharter);
         }
 
         public override StemMixer? LoadAudio(float speed, double volume, bool enableCensoring, params SongStem[] ignoreStems)
@@ -305,8 +343,96 @@ namespace YARG.Core.Song
 
             using var file = FixedArray.LoadFile(chartInfo.FullName);
 
+            iniModifiers.Extract("song_update_key", out string key);
             var result = ScanChart(entry, file, iniModifiers);
+            if (result == ScanResult.Success && entry.NeedsFingerprint)
+            {
+                entry._fingerprinted = true;
+                try { entry._fingerprint = FolderDrumFingerprint.Capture(file, key?.Trim() ?? ""); }
+                catch (Exception ex) when (!(ex is OutOfMemoryException))
+                {
+                    YargLogger.LogException(ex, $"Skipping drum fingerprint for {directory}");
+                }
+            }
             return result == ScanResult.Success ? entry : new ScanUnexpected(result);
+        }
+
+        internal void ApplyElite(FolderDrumIndex? index)
+        {
+            if (_fingerprint == null) return;
+            string? node = index?.Resolve(_fingerprint);
+            if (index != null && node != null && node == EliteNode && _manifest == index.Package.ManifestHash)
+            {
+                _upgradePath = index.Path;
+                return;
+            }
+
+            if (EliteNode.Length != 0)
+            {
+                _hash = _baseHash;
+                _parts.EliteDrums.Intensity = _baseEliteTier;
+                _metadata.CharterEliteDrums = _baseEliteCharter;
+                _parts.EliteDrums.Difficulties = DifficultyMask.None;
+                _parts.NativeEliteDrums = DifficultyMask.None;
+                _parts.EliteDrumsDownchart.Difficulties = DifficultyMask.None;
+                EliteNode = _manifest = _upgradePath = "";
+            }
+            if (node == null || index == null) return;
+
+            var asset = index.Asset(node);
+            byte[] bytes = index.Package.ReadAsset(asset.Path);
+            using var data = SupplementalAssetSource.ToFixedArray(bytes);
+            var midi = YARGMidiFile.Load(data);
+            if (midi.Resolution != _fingerprint.Resolution || midi.Format != 1) return;
+            DifficultyMask elite = DifficultyMask.None;
+            DifficultyMask downchart = DifficultyMask.None;
+            bool found = false;
+            while (midi.GetNextTrack(out ushort number, out var track))
+            {
+                if (!track.FindTrackName(out var name)) return;
+                if (name.GetString(Encoding.ASCII) != "PART ELITE_DRUMS") continue;
+                if (found || number == 1) return;
+                found = true;
+                (elite, downchart) = Midi_EliteDrums_Preparser.Parse(track);
+            }
+            if (elite == DifficultyMask.None) return;
+
+            _baseHash = _hash;
+            _baseEliteTier = _parts.EliteDrums.Intensity;
+            _baseEliteCharter = _metadata.CharterEliteDrums;
+            var dta = index.Metadata(node);
+            if (!HasEliteTierOverride && dta.Intensities.EliteDrums >= 0)
+                _parts.EliteDrums.Intensity = RBCONEntry.GetEliteIntensity(dta.Intensities.EliteDrums);
+            if (string.IsNullOrEmpty(_baseEliteCharter) && dta.CharterEliteDrums.HasValue)
+                _metadata.CharterEliteDrums = YARGDTAReader.DecodeString(dta.CharterEliteDrums.Value, dta.MetadataEncoding);
+
+            _hash = HashWrapper.Hash(Encoding.ASCII.GetBytes($"folder-elite-v1/{_baseHash}/{asset.Sha256}"));
+            _parts.EliteDrums.Difficulties = _parts.NativeEliteDrums = elite;
+            _parts.EliteDrumsDownchart.Difficulties = downchart;
+            EliteNode = node;
+            _upgradePath = index.Path;
+            _manifest = index.Package.ManifestHash;
+        }
+
+        internal bool AttachElite(MidiFile midi, FixedArray<byte> data)
+        {
+            if (EliteNode.Length == 0) return true;
+            if (!ValidateForScan() || !HashWrapper.Hash(data.ReadOnlySpan).Equals(_baseHash)) return false;
+            try
+            {
+                using var package = SupplementPackage.Open(_upgradePath);
+                if (package.ManifestHash != _manifest) return false;
+                using var stream = new MemoryStream(package.ReadAsset(EliteNode + RBProUpgrade.UPGRADES_MIDI_EXT));
+                var upgrade = MidFileLoader.LoadMidiFile(stream);
+                var track = upgrade.GetTrackChunks().Single(t => t.GetTrackName() == "PART ELITE_DRUMS");
+                midi.Chunks.Add(track);
+                return true;
+            }
+            catch (Exception ex) when (!(ex is OutOfMemoryException))
+            {
+                YargLogger.LogException(ex, $"Cannot load Elite upgrade for {_location}");
+                return false;
+            }
         }
 
         internal override bool ValidateForScan()
@@ -331,6 +457,26 @@ namespace YARG.Core.Song
             DateTime? iniLastWrite = stream.ReadBoolean() ? DateTime.FromBinary(stream.Read<long>(Endianness.Little)) : default;
             var entry = new UnpackedIniEntry(directory, in chartLastWrite, in iniLastWrite, chart.Format);
             entry.Deserialize(ref stream, strings);
+            if (stream.Remaining == 0 || stream.ReadByte() != FolderDrumFingerprint.VERSION) return entry;
+            entry._fingerprinted = true;
+            if (!stream.ReadBoolean()) return entry;
+            entry._fingerprint = new FolderDrumFingerprint(stream.ReadString(), stream.ReadString(),
+                stream.ReadString(), stream.Read<ushort>(Endianness.Little));
+            entry.EliteNode = stream.ReadString();
+            if (entry.EliteNode.Length != 0)
+            {
+                entry._baseHash = HashWrapper.Deserialize(ref stream);
+                entry._upgradePath = stream.ReadString();
+                entry._manifest = stream.ReadString();
+            }
+            // Earlier fingerprint records only stored the tier inherited from the folder.
+            entry._needsEliteMetadata = stream.Remaining == 0;
+            if (!entry._needsEliteMetadata) entry.HasEliteTierOverride = stream.ReadBoolean();
+            if (entry.EliteNode.Length != 0)
+            {
+                entry._baseEliteTier = entry._needsEliteMetadata ? entry._parts.EliteDrums.Intensity : unchecked((sbyte)stream.ReadByte());
+                entry._baseEliteCharter = entry._needsEliteMetadata ? entry._metadata.CharterEliteDrums : stream.ReadString();
+            }
             return entry;
         }
     }

@@ -131,9 +131,37 @@ namespace YARG.Core.Song.Cache
         private bool TryReuseIni(string path, IniEntryGroup group)
         {
             if (refresh == null || !refresh.Ini.TryGetValue(path, out var entry) || !entry.ValidateForScan()) return false;
+            if (entry is UnpackedIniEntry folder && folder.NeedsFingerprint &&
+                SupplementalAssetSource.IsPackage(explicitSources!.UpgradesDtaPath)) return false;
             group.AddEntry(entry);
-            AddEntry(entry);
+            if (entry is SngEntry) AddEntry(entry);
             return true;
+        }
+
+        private int ApplyFolderUpgrades(SourceSnapshot source, HashSet<string> matched, bool partial)
+        {
+            var folders = iniGroups.SelectMany(group => group.CachedEntries).OfType<UnpackedIniEntry>();
+            FolderDrumIndex? index = null;
+            int count = 0;
+            foreach (var folder in folders)
+            {
+                if (source.PackageManifest != null && (folder.HasFingerprint || folder.NeedsFingerprint))
+                {
+                    index ??= new FolderDrumIndex(source.Path, scanPackages[source.Path],
+                        unpackedUpgradeGroups.Single(g => SongSourceConfiguration.PathComparer.Equals(g.DtaPath, source.Path)));
+                    if (folder.NeedsFingerprint && !index.IsEmpty)
+                        throw new FullScanRequiredException("Scan Songs to index existing MIDI folders before applying upgrades.");
+                }
+                var previous = folder.Hash;
+                var tier = folder[Instrument.EliteDrums].Intensity;
+                var charter = folder.CharterEliteDrums;
+                folder.ApplyElite(index);
+                if (folder.EliteNode.Length != 0) matched.Add(folder.EliteNode);
+                if (!previous.Equals(folder.Hash) || tier != folder[Instrument.EliteDrums].Intensity ||
+                    charter != folder.CharterEliteDrums) count++;
+                if (!partial) AddEntry(folder);
+            }
+            return count;
         }
 
         private bool DeferPackedGroup(FileInfo file, string playlist)
@@ -487,6 +515,7 @@ namespace YARG.Core.Song.Cache
                     partial && scope == SongScanScope.Upgrades ? prior!.Updates : null);
                 next.Upgrades = handler.LoadExplicitSource(applied.UpgradesDtaPath, false, installedNodes,
                     partial && scope == SongScanScope.Updates ? prior!.Upgrades : null);
+                var matchedFolders = new HashSet<string>();
                 int affected = 0;
                 if (partial && prior != null)
                 {
@@ -525,6 +554,17 @@ namespace YARG.Core.Song.Cache
                         cached?.CopyEntriesTo(group, handler.rebuildNodes);
                         affected += group.Where(n => handler.rebuildNodes.Contains(n.Key)).Sum(n => n.Value.Count);
                     }
+                    if (scope == SongScanScope.Upgrades)
+                    {
+                        affected += handler.ApplyFolderUpgrades(next.Upgrades, matchedFolders, true);
+                    }
+                    else
+                    {
+                        foreach (var folder in handler.iniGroups.SelectMany(g => g.CachedEntries).OfType<UnpackedIniEntry>())
+                        {
+                            if (folder.EliteNode.Length != 0) matchedFolders.Add(folder.EliteNode);
+                        }
+                    }
                     handler.cache.Entries.Clear();
                     foreach (var ini in handler.iniGroups) foreach (var entry in ini.CachedEntries) handler.AddEntry(entry);
                     foreach (var group in handler.conEntryGroups) foreach (var entry in group.EffectiveEntries) handler.AddEntry(entry);
@@ -537,10 +577,11 @@ namespace YARG.Core.Song.Cache
                 {
                     ClearSourceValidation();
                     _progress.Stage = ScanStage.LoadingSongs;
+                    affected = handler.ApplyFolderUpgrades(next.Upgrades, matchedFolders, false);
                     if (handler.refresh != null) handler.RestoreGroups(prior!, next);
                     handler.BuildCONEntries();
                     next.Bases = handler.baseDescriptors;
-                    affected = next.Bases.Sum(b => b.Nodes.Count);
+                    affected += next.Bases.Sum(b => b.Nodes.Count);
                 }
                 handler.CompleteUpdateAssetManifest(next.Updates, next.Bases, installedNodes, scope == SongScanScope.Upgrades);
                 payload ??= TemporaryPath(cacheLocation);
@@ -567,7 +608,7 @@ namespace YARG.Core.Song.Cache
                     string.Join(Environment.NewLine, diagnosticEntries.Select(p => p.Key + ": " + p.Value));
                 AttachValidation(handler.cache, next);
                 var result = new SongScanResult(SongScanStatus.Success, handler.cache, string.Empty, applied, affected,
-                    next.Updates.Nodes.Concat(next.Upgrades.Nodes).Distinct().Count(n => !installedNodes.Contains(n)),
+                    next.Updates.Nodes.Concat(next.Upgrades.Nodes.Where(n => !matchedFolders.Contains(n))).Distinct().Count(n => !installedNodes.Contains(n)),
                     next.Updates.DefinitionCount, next.Upgrades.DefinitionCount);
                 result.SetCandidate(() =>
                 {

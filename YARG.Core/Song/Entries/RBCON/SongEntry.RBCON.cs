@@ -661,7 +661,7 @@ namespace YARG.Core.Song
             }
             if (entry._rbIntensities.EliteDrums > -1)
             {
-                entry._parts.EliteDrums.Intensity = (sbyte)GetIntensity(entry._rbIntensities.EliteDrums, DrumDiffMap);
+                entry._parts.EliteDrums.Intensity = GetEliteIntensity(entry._rbIntensities.EliteDrums);
             }
             if (entry._rbIntensities.HarmonyVocals > -1)
             {
@@ -1153,6 +1153,8 @@ namespace YARG.Core.Song
                 entry._metadata.VocalGender = DTAEntry.ConvertVocalGender(dta.VocalGender);
             }
         }
+
+        internal static sbyte GetEliteIntensity(int rank) => (sbyte)GetIntensity(rank, DrumDiffMap);
 
         private static int GetIntensity(int rank, int[] values)
         {
